@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quale Machine</title>
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--ink:#f4f2ee;--quiet:#a5a19a;--line:#37342f;--card:#141311}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{background:#262420;border:1px solid transparent;border-radius:12px;padding:10px 18px;cursor:pointer}
+button:hover{background:#33302b}
+button:focus-visible,input:focus-visible,select:focus-visible,.dot:focus-visible{outline:2px solid #fff;outline-offset:3px}
+button.main{background:var(--ink);color:#000;font-weight:600;padding:14px 30px}
+button.main:hover{background:#fff}
+h1{font-size:26px;font-weight:500;margin:0}
+.quiet{color:var(--quiet)}
+#setup{max-width:1040px;margin:0 auto;padding:24px 28px 30px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select,input[type=text],input[type=number]{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+input[type=number]{width:84px}
+svg.curve{display:block;width:100%;height:auto;max-height:190px;margin:14px 0 0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px 56px;margin-top:14px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.f{display:grid;grid-template-columns:150px 1fr 84px;gap:14px;align-items:center;min-height:36px}
+.f input[type=number],.f select{padding:4px 10px}
+.f output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#f4f2ee}
+h2{font-size:15px;font-weight:600;margin:0 0 10px}
+.bar{position:relative;height:58px;margin:6px 26px 0;touch-action:none}
+.bar .track{position:absolute;left:0;right:0;top:25px;height:8px;border-radius:4px}
+.dot{position:absolute;top:8px;width:42px;height:42px;margin-left:-21px;border-radius:50%;border:4px solid #000;cursor:grab;font-size:11px;font-weight:600;color:#000;display:grid;place-items:center;user-select:none}
+.foot{display:flex;gap:14px;align-items:center;margin-top:12px;flex-wrap:wrap}
+#note,#lights{position:fixed;inset:0;background:#000;display:grid;place-items:center;padding:28px;overflow:auto}
+#note>div{max-width:620px}
+#lights>div{width:100%;max-width:620px}
+.answers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
+.answers .wide{grid-column:1/-1}
+#kinds{margin-top:18px}
+#lightErr{color:#ffb36b}
+#note li{margin:8px 0}
+#play{position:fixed;inset:0;background:#000;overflow:hidden}
+#panel{position:absolute;left:0;right:0;bottom:0;background:#000;padding:22px 30px 26px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:34px;align-items:center;transition:opacity .6s}
+#panel svg.curve{margin:0;max-height:190px}
+.num{font-size:84px;font-weight:300;line-height:1;font-variant-numeric:tabular-nums;text-align:center;min-width:190px}
+.mid{text-align:center}
+.mid .row{justify-content:center;margin-top:14px}
+#stop{width:180px;height:150px;border:2px solid #fff;border-radius:22px;background:#000;font-size:30px}
+#stop small{display:block;font-size:14px;color:var(--quiet);margin-top:4px}
+#stay[aria-pressed=true],#kinds [aria-pressed=true]{background:#f4f2ee;color:#000}
+#ring{position:absolute;top:26px;left:50%;width:min(38vh,300px);height:min(38vh,300px);transform:translateX(-50%);transition:opacity .6s}
+#ring i{position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%;border:3px solid #000;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:13px;color:#fff;text-shadow:0 0 4px #000}
+#shapes{position:absolute;top:84px;left:30px;width:340px;background:#000;border-radius:14px;padding:10px 16px;transition:opacity .6s}
+#lHue{appearance:none;-webkit-appearance:none;height:10px;border-radius:5px}
+#lHue::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid #000}
+#shapes .f{grid-template-columns:104px 1fr 44px;min-height:30px;font-size:14px;gap:10px}
+.shapes svg{display:inline-block;vertical-align:middle;margin:0 14px 0 6px}
+.shapes p{white-space:nowrap}
+#play:not(.live) #shapes{display:none}#play.idle #shapes{opacity:0}
+@media(max-width:900px){#shapes{display:none}}
+#play:not(.live) #ring,#play.idle #ring{opacity:0}
+#panel .keys{gap:6px}#panel .keys>div{gap:6px}#panel .keys button{padding:5px 9px;font-size:13px;min-width:0}
+#play.live #curve2,#play.live .mid .row,#play:not(.live) #keys{display:none}
+.keys{display:grid;gap:8px}
+.keys>div{display:flex;gap:8px;flex-wrap:wrap}
+.keys button{padding:7px 12px;border-radius:10px;border-color:var(--line);background:var(--card);font-size:14px;text-align:left;min-width:92px}
+.keys button b{display:block;font-weight:500;font-size:12px;color:var(--quiet)}
+.keys button.on{background:#f4f2ee;color:#000}.keys button.on b{color:#000}
+#logic{position:fixed;inset:0;background:#000;display:grid;place-items:center;padding:28px;overflow:auto}
+#logic>div{width:100%;max-width:860px}
+#logic .f{grid-template-columns:200px 1fr 84px}
+#logic li{margin:7px 0}
+summary{cursor:pointer}
+#hear{padding:12px 16px;border:1px solid var(--line);border-radius:12px;margin:14px 0}
+#play.idle #panel{opacity:0}
+#play.idle{cursor:none}
+#msg{position:absolute;top:24px;left:30px;background:#000;border-radius:12px;padding:10px 16px}
+@media(max-width:900px){#panel{grid-template-columns:1fr auto;gap:18px}#panel svg.curve{grid-column:1/-1}}
+</style>
+</head>
+<body>
+
+<main id="setup">
+  <div class="top">
+    <div class="row">
+      <h1>Quale Machine</h1>
+      <button id="update" hidden>Update to the new version</button>
+      <button id="install" hidden>Install as an app</button>
+    </div>
+    <div class="row">
+      <label class="quiet" for="preset">Preset</label>
+      <select id="preset"></select>
+      <button id="saveAs">Save as…</button>
+      <button id="del">Delete</button>
+    </div>
+  </div>
+  <form id="saveRow" class="row" style="justify-content:flex-end;margin-top:12px" hidden>
+    <input id="saveName" type="text" maxlength="40" placeholder="Name this preset" aria-label="Preset name">
+    <button type="submit">Save</button>
+  </form>
+  <svg class="curve" id="curve1" viewBox="0 0 1000 300" role="img" aria-label="The session curve"></svg>
+  <div class="cols">
+    <section>
+      <h2>The session</h2>
+      <div class="f"><label for="len">Length</label><input id="len" type="range" min="30" max="65" step="1"><output id="lenO"></output></div>
+      <div class="f"><label for="topT">Fastest</label><input id="topT" type="range" min="90" max="150" step="1"><output id="topO"></output></div>
+      <div class="f"><label for="low">Slowest</label><input id="low" type="range" min="30" max="55" step="1"><output id="lowO"></output></div>
+      <div class="f"><label for="breath">One breath</label><input id="breath" type="range" min="6" max="12" step="0.5"><output id="breathO"></output></div>
+      <div class="f"><label for="sharp">Pulse</label><select id="sharp"><option value="">Soft fade</option><option value="1">Sharp flash</option></select><span></span></div>
+      <div class="f"><label for="dark">How dark it gets</label><input id="dark" type="range" min="20" max="100" step="5"><output id="darkO"></output></div>
+      <div class="f"><label for="vol">Drums</label><input id="vol" type="range" min="0" max="100" step="1"><output id="volO"></output></div>
+      <div class="f"><label for="key">Drum key</label><select id="key"></select><span></span></div>
+    </section>
+    <section>
+      <h2>Minutes for each part</h2>
+      <div id="parts"></div>
+    </section>
+  </div>
+  <section style="margin-top:12px">
+    <h2>Colors, from slowest to fastest <span class="quiet" style="font-weight:400;margin-left:10px">Drag a dot to change its color. Pure red is left out on purpose.</span></h2>
+    <div class="bar" id="bar"><div class="track" id="track"></div></div>
+  </section>
+  <div class="foot">
+    <button class="main" id="begin">Begin</button>
+    <button id="preview">Try it in 4 minutes</button>
+    <button id="logicBtn">Follow Logic</button>
+    <button id="lightBtn">Set up lights</button>
+    <span class="quiet">Space bar stops everything, at any time.</span>
+  </div>
+  <p class="quiet" id="version" hidden></p>
+</main>
+
+<div id="note" role="dialog" aria-modal="true" aria-labelledby="noteH" hidden>
+  <div>
+    <h1 id="noteH">Before you begin</h1>
+    <p id="sharpNote"><b>This session flashes sharply on the first beat of every four, at most once every 1.5 seconds, and goes dark in between.</b> That’s well under the usual limit, 3 in any second, but that limit was written for screens. It isn’t proof that strong lights in a dark room are safe.</p>
+    <p id="pulseNote">The light pulses on the first beat of every four. Pulsing light can trigger a seizure in some people, including some who have never had one.</p>
+    <ul>
+      <li>Has everyone here been asked about seizures, blackouts, and epilepsy in the family?</li>
+      <li>If anyone says yes, or isn’t sure, use the steady light.</li>
+      <li>If anyone feels strange, press the space bar. Closing their eyes isn’t enough; they should cover them and turn away.</li>
+    </ul>
+    <div class="row" style="margin-top:26px">
+      <button class="main" id="goPulse">Everyone’s been asked. Begin</button>
+      <button id="goSteady">Begin with steady light</button>
+      <button id="goBack">Back</button>
+    </div>
+  </div>
+</div>
+
+<div id="lights" role="dialog" aria-modal="true" aria-labelledby="lightH" hidden>
+  <div>
+    <h1 id="lightH">Set up the lights</h1>
+    <div id="L1">
+      <p>The app will learn your lights by raising one channel at a time while you tell it what you see. Do this alone, or with people who’ve been asked about seizures. A light can flash while the app is still learning.</p>
+      <ol>
+        <li>Set every light of the same kind to the same address. On yours, press MENU until the display shows A and three digits, then use UP and DOWN to make it A001, and press ENTER.</li>
+        <li>Run a DMX cable from the USB cable to the first light, then from light to light.</li>
+        <li>Plug the USB cable into this computer.</li>
+      </ol>
+      <div class="row"><label for="addr">Address</label><input id="addr" type="number" min="1" max="497" value="1"><label for="count">Channels to try</label><input id="count" type="number" min="3" max="16" value="8"></div>
+      <div class="row" style="margin-top:24px"><button class="main" id="connect">Connect and start</button><button class="closeL">Back</button></div>
+    </div>
+    <div id="L2" hidden>
+      <p><b id="chan"></b> <span id="chanHelp" class="quiet"></span></p>
+      <p>What do the lights show?</p>
+      <div class="answers" id="answers"></div>
+      <div class="row" style="margin-top:24px"><button class="closeL">Cancel</button></div>
+    </div>
+    <div id="L3" hidden>
+      <div class="row" id="kinds"></div>
+      <p id="found" class="quiet"></p>
+      <p>These are the colors in your session. Press each one, then move the sliders until the light looks right to you. For Lowest glow, start at 0 and go up until the light only just shows. At Off it should be completely dark.</p>
+      <div class="row" id="tries"></div>
+      <div id="trims" style="margin-top:14px"></div>
+      <div class="row" id="ownRow" style="margin:14px 0"><label for="ownN">Lights that play separately</label><input id="ownN" type="number" min="2" max="24" value="6"><button id="own">Give each its own address</button><button id="walk" hidden>Walk around the lights</button></div>
+      <p class="quiet" id="ownList"></p>
+      <p class="quiet">Then pull the USB cable out for a moment. The lights should hold still or go dark. Some start their own flashing program, and that has to be turned off in the light’s menu before anyone else is in the room.</p>
+      <div class="row" style="margin-top:18px"><button class="main" id="lightsOk">These are right</button><button id="relearn">Learn again</button><button id="same">Same light, another address</button><button id="another">Another kind of light</button><button id="forget">Remove</button></div>
+    </div>
+    <p id="lightErr" role="alert"></p>
+  </div>
+</div>
+
+<div id="logic" role="dialog" aria-modal="true" aria-labelledby="logicH" hidden>
+  <div>
+    <h1 id="logicH">Follow Logic</h1>
+    <p>Logic leads. Draw a MIDI loop, and each note in it is a setting for the lights. The setting lasts as long as the note. When no note is playing, the lights rest.</p>
+    <div id="hear" role="status">Not listening yet. If Chrome asks to use MIDI, choose Allow.</div>
+    <div class="keys" id="map"></div>
+    <p class="quiet">Play a color, a shape and which lights together, in any mix. A color by itself is a falling saw on every light. Everything pulses once a bar, on the 1, unless you also hold Every beat. Lights that take turns move with each pulse. The first note after a silence is the 1. Red always moves gently, even in Square and Punch, because flashing red is the riskiest. Click a color to change it.</p>
+    <div class="f"><label for="lPort">Listen to</label><select id="lPort"></select><span></span></div>
+    <div class="f"><label for="lCount">Lights in the circle</label><input id="lCount" type="number" min="1" max="24" step="1"><span></span></div>
+    <p class="quiet" id="countNote" style="margin:4px 0 8px"></p>
+    <div class="f"><label for="lBeats">Beats in a bar</label><input id="lBeats" type="number" min="2" max="12" step="1"><span></span></div>
+    <div class="f"><label for="lRest">With no note</label><select id="lRest"><option value="dark">Dark</option><option value="glow">Dim, steady glow</option></select><span></span></div>
+    <div class="f"><label for="lLate">Light earlier or later</label><input id="lLate" type="range" min="-200" max="200" step="5"><output id="lLateO"></output></div>
+    <div class="f"><label for="lBpm">Tempo if Logic sends none</label><input id="lBpm" type="number" min="30" max="220" step="1"><span></span></div>
+    <div class="f"><label for="lPal">Palette</label><select id="lPal" class="palette"></select><span></span></div>
+    <div class="f"><label for="lHue" id="lHueL"></label><input id="lHue" type="range" min="8" max="300" step="1"><output id="lHueO"></output></div>
+    <div class="shapes"></div>
+    <details style="margin-top:16px"><summary>Set up Logic, once</summary>
+      <ol>
+        <li>Open Audio MIDI Setup on the Mac. Choose Window &gt; Show MIDI Studio, double-click IAC Driver, and tick “Device is online”.</li>
+        <li>In Logic, choose Logic Pro &gt; Settings &gt; MIDI &gt; Inputs and turn the IAC Driver off, so Logic never hears its own notes.</li>
+        <li>Choose File &gt; Project Settings &gt; Synchronization &gt; MIDI. Pick the IAC Driver as a destination and tick Clock. Each project keeps its own setting.</li>
+        <li>Choose Track &gt; New Tracks, click External MIDI, and pick the IAC Driver as the MIDI destination. This is your lights track.</li>
+        <li>In the Live Loops grid, put your light loop on that track, in the same scene as the music loop, and make the two the same length. Set Quantize Start to 1 Bar.</li>
+        <li>Start the scene, from the Launchpad’s scene buttons for example. Both start together, and this page should say it hears Logic.</li>
+      </ol>
+    </details>
+    <div class="row" style="margin-top:22px"><button class="main" id="logicGo">Begin</button><button id="logicBack">Back</button></div>
+  </div>
+</div>
+
+<div id="play" hidden>
+  <div id="msg" role="status" hidden></div>
+  <div id="ring" aria-hidden="true"></div>
+  <div class="shapes" id="shapes"></div>
+  <div id="panel">
+    <div class="keys" id="keys"></div>
+    <svg class="curve" id="curve2" viewBox="0 0 1000 300" role="img" aria-label="Where the session is now"></svg>
+    <div class="mid">
+      <div class="num" id="bpm">60</div>
+      <div class="quiet" id="where"></div>
+      <div class="row">
+        <button id="slower" aria-label="Slower">−</button>
+        <button id="stay" aria-pressed="false">Stay</button>
+        <button id="goon">Go on</button>
+        <button id="faster" aria-label="Faster">+</button>
+      </div>
+    </div>
+    <button id="stop">Stop<small>space bar</small></button>
+  </div>
+</div>
+
+<script id="engine">
+/* The session itself: no screen and no sound, so it can be tested by itself.
+   Safety limits live here, and every preset passes through clean(). */
+const START = 60, MAX_BPM = 150, HUE_MIN = 8, HUE_MAX = 300;
+const NAMES = ['Arrive', 'Rise', 'Top', 'Come down', 'Lie down', 'Breathe and rest'];
+const LIMITS = [[1, 15], [8, 45], [1, 15], [3, 25], [3, 25], [6, 30]];
+const TABLE = {30: [2, 12, 2, 4, 4, 6], 40: [3, 16, 3, 6, 5, 7], 65: [5, 25, 5, 10, 10, 10]};
+const PREVIEW = [0.2, 1.4, 0.3, 0.7, 0.6, 0.8];
+const GLOW = 0.35;   // the steady light at the start, at the end and after Stop
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const mix = (a, b, k) => a + (b - a) * k;
+const ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+const num = (x, d) => Number.isFinite(+x) && x !== null && x !== '' ? +x : d;
+
+function partsFor(len) {
+  const [a, b] = len <= 40 ? [30, 40] : [40, 65], k = (len - a) / (b - a);
+  const p = TABLE[a].map((v, i) => Math.round(mix(v, TABLE[b][i], k)));
+  p[1] += len - p.reduce((x, y) => x + y, 0);
+  return p;
+}
+const DEFAULT = {top: 150, low: 30, breath: 8, sharp: false, dark: 100, key: 4, vol: 70, hues: [210, 150, 42, 10], parts: TABLE[40]};
+function clean(p) {
+  p = p && typeof p === 'object' ? p : {};
+  const list = (v, d) => d.map((x, i) => num(Array.isArray(v) ? v[i] : undefined, x));
+  return {
+    top: clamp(num(p.top, 150), 90, MAX_BPM),
+    low: clamp(num(p.low, 30), 30, 55),
+    breath: clamp(num(p.breath, 8), 6, 12),
+    sharp: p.sharp === true,
+    dark: clamp(num(p.dark, 100), 20, 100),
+    key: clamp(Math.round(num(p.key, 4)), 0, 11),
+    vol: clamp(num(p.vol, 70), 0, 100),
+    hues: list(p.hues, DEFAULT.hues).map(h => clamp(h, HUE_MIN, HUE_MAX)),
+    parts: list(p.parts, DEFAULT.parts).map((m, i) => clamp(m, ...LIMITS[i])),
+  };
+}
+/* One pulse: brightest at 0, falls, then rises for the last `rise` share. */
+function swell(x, rise) {
+  const fall = 1 - rise;
+  return x < fall ? 0.5 + 0.5 * Math.cos(Math.PI * x / fall) : 0.5 - 0.5 * Math.cos(Math.PI * (x - fall) / rise);
+}
+const BAR = 4;   // the light pulses once for every four beats, on the 1
+/* How far each pulse falls toward dark: all the way when slow, less near the top, and least in red. */
+function depthFor(T, hue) {
+  const d = T <= 60 ? 1 : T <= 100 ? mix(1, 0.85, (T - 60) / 40) : mix(0.85, 0.5, (T - 100) / 50);
+  return Math.min(d, mix(0.35, 1, ss(15, 60, hue)));
+}
+/* The sharp pulse: on with the 1, briefly held, then dark until the next 1. One flash a bar, never more. */
+function snap(x, T) {
+  const s = x * BAR * 60 / T, on = Math.min(0.16, 24 / T);
+  return s < on ? 1 : 1 - ss(on, on + 0.07, s);
+}
+const SHARP_RED = 25;   // sharp flashes stop at orange, because flashing red is the riskiest
+/* The last guard, whatever asks for the light: it can't start to fall twice within 1.5 seconds.
+   Only the Every beat note shortens that, and never to more than 3 in a second. */
+class Guard {
+  constructor(level) { this.level = level; this.falling = true; this.fell = -9; this.last = -9; }
+  move(want, most, t, gap = 1.5) {
+    let d = clamp(want - this.level, -most, most);
+    if (d > 0) this.falling = false;
+    else if (d < 0 && !this.falling) {
+      if (t - this.fell < gap - 1e-6) d = 0; else { this.falling = true; this.fell = t; }
+    } else if (d < 0 && t - this.last > 0.1) this.fell = t;   // it had paused on the way down, so count from here
+    if (d < 0) this.last = t;
+    return this.level += d;
+  }
+}
+class Session {
+  constructor(preset, opt = {}) {
+    this.p = clean(preset); this.steady = !!opt.steady;
+    this.dur = (opt.preview ? PREVIEW : this.p.parts).map(m => m * 60);
+    this.to = [null, this.p.top, null, START, this.p.low, null];
+    this.t = 0; this.i = 0; this.e = 0; this.e0 = 0; this.T = START; this.from = START;
+    this.beats = 0; this.next = 0; this.push = 0; this.staying = false; this.done = false;
+    this.B = GLOW; this.D = 0; this.shape = 1; this.guard = new Guard(GLOW); this.hue = this.p.sharp ? Math.max(this.p.hues[0], SHARP_RED) : this.p.hues[0]; this.level = GLOW; this.bp = 0;
+  }
+  hueAt(T) {
+    const x = clamp((T - START) / (this.p.top - START), 0, 1) * 3, i = Math.min(2, Math.floor(x));
+    return mix(this.p.hues[i], this.p.hues[i + 1], x - i);
+  }
+  enter(i) {
+    if (i === 5) {
+      this.bp = this.beats / BAR % 1; this.P0 = BAR * 60 / this.T;
+    }
+    this.i = i; this.e = this.e0 = 0; this.from = this.T;
+  }
+  stay(on) { this.staying = on; }
+  nudge(n) { if (this.i > 0 && this.i < 5) this.push = clamp(this.push + n, -20, 20); }
+  goOn() {
+    this.staying = false; this.push = 0;
+    if (this.i < 5) this.enter(this.i + 1);
+    else this.e = Math.max(this.e, this.dur[5] * 0.88);
+  }
+  /* Moves on by dt seconds. Returns the light now and any drum hits on the way. */
+  step(dt) {
+    const hits = [], beating = this.i > 0;
+    if (!this.staying && !this.done) {
+      this.e += dt;
+      if (this.e >= this.dur[this.i]) {
+        if (this.i < 5) this.enter(this.i + 1);
+        else { this.e = this.dur[5]; this.done = true; }
+      }
+    }
+    const i = this.i, dur = this.dur[i];
+    if (this.to[i] !== null && !this.staying)
+      this.T += clamp(mix(this.from, this.to[i], clamp((this.e - this.e0) / Math.max(dur - this.e0, 1e-6), 0, 1)) - this.T, -2.5 * dt, 2.5 * dt); // never leaps
+    if (this.push && i > 0 && i < 5) {
+      const d = clamp(this.push, -2 * dt, 2 * dt); this.push -= d;
+      this.T = clamp(this.T + d, 30, MAX_BPM); this.from = this.T; this.e0 = this.e;
+    }
+    const fade = i === 5 ? 1 - ss(0, Math.min(24, dur * 0.25), this.e) : 1;
+    if (beating && !this.done) {
+      const rate = this.T / 60, was = this.beats; this.beats += rate * dt;
+      while (this.next / 2 <= this.beats) {
+        if (fade > 0.01) hits.push({t: this.t + (this.next / 2 - was) / rate, k: this.next, T: this.T, g: fade * (i === 1 ? ss(-2, 12, this.e) : 1)});
+        this.next++;
+      }
+    }
+    // the light
+    let sharp = 0, shape = 1, Bt = GLOW, Dt = 0;
+    const ending = i === 5 ? ss(0.88, 1, this.e / dur) : 0;
+    if (i > 0 && i < 5) {
+      const bar = this.beats / BAR % 1;
+      shape = swell(bar, 0.5);
+      Bt = i === 4 ? 0.8 : 1; Dt = depthFor(this.T, this.hue) * this.p.dark / 100;
+      if (this.p.sharp) {   // melts into the soft fade between 60 and 45, on the way to the breath
+        sharp = ss(45, 60, this.T);
+        shape = mix(shape, snap(bar, this.T), sharp); Dt = mix(Dt, this.p.dark / 100, sharp);
+      }
+    } else if (i === 5) {
+      const E = Math.min(60, dur * 0.25), k = ss(0, E, this.e), b = this.p.breath;
+      const P = this.e < E ? this.P0 * Math.pow(b / this.P0, k) : mix(b, b * 1.25, (this.e - E) / (dur - E));
+      this.bp = (this.bp + dt / P) % 1;
+      shape = mix(this.shape, swell(this.bp, mix(0.5, 0.42, k)), ss(0, 2, this.e));  // joins the last pulse gently
+      Bt = mix(0.8, GLOW, ending); Dt = depthFor(30, this.hue) * this.p.dark / 100 * (1 - ending);
+    }
+    if (i < 5) this.shape = shape;
+    this.B += (Bt - this.B) * Math.min(1, dt / 8);
+    this.D += (Dt - this.D) * Math.min(1, dt / 3);
+    let h = i === 5 ? this.p.hues[0] : this.hueAt(this.T);
+    if (this.p.sharp) h = Math.max(h, SHARP_RED);
+    this.hue += clamp(h - this.hue, -8 * dt, 8 * dt);
+    const want = this.steady ? 0.6 : this.B * (1 - this.D * (1 - shape));
+    this.level = this.guard.move(want, mix(6, 40, sharp) * dt, this.t);   // one bar at 150 is 1.6 seconds, so the guard never bites there
+    this.t += dt;
+    return {t: this.t, level: this.level, hue: this.hue, T: this.T, i, e: this.e, done: this.done, hits};
+  }
+}
+
+/* ---------- following Logic ----------
+   Logic leads. Its MIDI clock gives the tempo, and the notes in a loop choose the light while they last.
+   Notes are named the way Logic names them, where 60 is C3. */
+const COLOR_NOTES = [36, 38, 40, 41, 43, 45, 47];   // C1 to B1; the palette says which color each one is
+const PALETTES = {Rainbow: [285, 215, 178, 140, 48, 30, 8], Sunset: [300, 275, 245, 8, 30, 45, 62], Ocean: [285, 255, 228, 205, 185, 165, 140], Forest: [100, 125, 150, 178, 215, 54, 34], Neon: [300, 262, 205, 165, 115, 62, 32]};
+const hueName = h => [[20, 'Red'], [42, 'Orange'], [60, 'Gold'], [80, 'Yellow'], [110, 'Lime'], [155, 'Green'], [170, 'Mint'], [195, 'Teal'], [210, 'Sky'], [232, 'Blue'], [252, 'Indigo'], [272, 'Violet'], [292, 'Purple'], [999, 'Magenta']].find(x => h < x[0])[1];
+const DRIFT = 42;
+/* The white keys are shapes, one cycle a bar, starting on the 1. The black keys change how a shape plays. */
+const MOVES = {48: ['Sine', 'sine'], 50: ['Saw, falling', 'pulse'], 52: ['Saw, rising', 'rise'], 53: ['Square', 'square'], 55: ['Punch', 'sharp'], 57: ['Breath', 'breath'], 59: ['Steady', 'steady'], 49: ['Follow the notes', 'follow']};
+const HALF = 51, SLOWER = 54, EVERY = 56;
+const HARD = m => m === 'sharp' || m === 'square';   // edges this hard stay out of red: there, they play as softly as the rest
+/* Which lights play. The ones that take turns move on the 1 of each cycle, never faster than the pulse itself. */
+const PICKS = {60: ['All', 'all'], 62: ['Around, one by one', 'around'], 64: ['Random, one', 'random'], 65: ['First half', 'first'], 67: ['Second half', 'second'], 69: ['Halves take turns', 'halves'], 71: ['Pairs take turns', 'pairs'], 61: ['One light', 'one'], 63: ['Every other, in turns', 'other']};
+/* Lights are numbered around the room, so a pair is two that face each other. */
+function chosen(pick, turn, n, lucky) {
+  const half = Math.ceil(n / 2), pairs = Math.max(1, Math.floor(n / 2));
+  const is = {all: () => true, one: i => i === 0, around: i => i === turn % n, random: i => i === lucky, first: i => i < half, second: i => i >= half || n === 1,
+    halves: i => n === 1 || (i < half) === (turn % 2 === 0), pairs: i => i % pairs === turn % pairs, other: i => n === 1 || i % 2 === turn % 2}[pick];
+  return Array.from({length: n}, (_, i) => is(i) ? 1 : 0);
+}
+/* The two shapes that can be adjusted by hand. x is how far through the cycle, 0 to 1. */
+const squareAt = (x, o) => { const k = o.square / 100, w = o.squareOn / 100, down = Math.min(0.25 * k, 0.97 - w); return ss(0, 0.12 * k + 1e-6, x) * (1 - ss(w, w + down + 1e-6, x)); };
+const punchAt = (x, on, len, o) => 1 - ss(on, Math.min(on + 0.07 + 0.5 * o.punch / 100 * len, 0.95 * len), x * len);
+const LOGIC = {hues: PALETTES.Rainbow, square: 40, squareOn: 50, punch: 0, port: '', count: 6, beats: 4, rest: 'dark', late: 0, bpm: 90};
+function cleanLogic(o) {
+  o = o && typeof o === 'object' ? o : {};
+  return {hues: PALETTES.Rainbow.map((h, i) => clamp(num(Array.isArray(o.hues) ? o.hues[i] : undefined, h), HUE_MIN, HUE_MAX)), port: typeof o.port === 'string' ? o.port : '', count: clamp(Math.round(num(o.count, 6)), 1, 24), beats: clamp(Math.round(num(o.beats, 4)), 2, 12), rest: o.rest === 'glow' ? 'glow' : 'dark',
+    late: clamp(num(o.late, 0), -200, 200), square: clamp(num(o.square, 40), 0, 100), squareOn: clamp(num(o.squareOn, 50), 15, 80), punch: clamp(num(o.punch, 0), 0, 100), bpm: clamp(num(o.bpm, 90), 30, 220)};
+}
+const isColor = n => COLOR_NOTES.includes(n) || n === DRIFT, isMove = n => n in MOVES, isPick = n => n in PICKS;
+const groupOf = n => isColor(n) ? 'color' : isMove(n) ? 'shape' : isPick(n) ? 'lights' : n === HALF || n === SLOWER || n === EVERY ? 'change' : null;
+const noteName = n => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][n % 12] + (Math.floor(n / 12) - 2);
+/* The tempo and the beat, from 24 ticks a beat. A straight line through the last beat's ticks smooths out the wobble. */
+class Clock {
+  constructor(bpm) { this.per = 60 / bpm / 24; this.a = 0; this.t0 = 0; this.n = 0; this.w = []; this.last = -9; }
+  tick(t) {
+    if (t <= this.last) t = this.last + 1e-4;
+    if (t - this.last > 0.25) { this.a = this.at(t); this.t0 = t; this.n = 0; this.w = []; }   // it had stopped: carry on from here
+    this.last = t; this.n++;
+    this.w.push([this.n, t]); if (this.w.length > 24) this.w.shift();
+    const m = this.w.length; if (m < 6) { if (m > 1) { const per = (t - this.w[0][1]) / (m - 1); this.rebase(t, per); } return; }
+    const fit = w => { const k = w.length, x = w.reduce((s, v) => s + v[0], 0) / k, y = w.reduce((s, v) => s + v[1], 0) / k;
+      let p = 0, q = 0; for (const v of w) { p += (v[0] - x) * (v[1] - y); q += (v[0] - x) ** 2; } return [y + p / q * (this.n - x), p / q]; };
+    let [on, per] = fit(this.w);
+    if (this.w.slice(-4).every(v => Math.abs(v[1] - (on + (v[0] - this.n) * per)) > 0.012)) { this.w = this.w.slice(-6); [on, per] = fit(this.w); }   // the tempo changed
+    this.rebase(on, per);
+  }
+  /* Tick n is a whole number of 24ths since the clock began, however the tempo moves. */
+  rebase(on, per) { this.per = clamp(per, 60 / 300 / 24, 60 / 20 / 24); this.t0 = on; this.a0 = this.a + (this.n - 1) / 24; }
+  at(t) { return (this.n > 1 ? this.a0 : this.a) + (t - this.t0) / this.per / 24; }
+  get bpm() { return 60 / this.per / 24; }
+}
+const CHORD = 0.012;   // each pulse waits this long, so every note of a chord has arrived before the light moves
+const HOLD = 0.1;   // a loop that repeats lets go and presses again; this bridges the gap
+class Show {
+  constructor(set, preset, opt = {}) {
+    this.o = cleanLogic(set); this.dark = clean(preset).dark / 100; this.steady = !!opt.steady;
+    this.clock = new Clock(this.o.bpm); this.notes = new Map(); this.order = 0; this.queue = [];
+    this.t = null; this.zero = 0; this.now = -1e9; this.pulse = null; this.D = 1; this.on = false; this.stopping = Infinity; this.ticking = false;
+    const rest = this.o.rest === 'glow' || this.steady ? GLOW : 0;
+    this.rest = rest; this.guard = new Guard(rest); this.hue = 215; this.want = 215; this.goal = 215; this.p = {sharp: false};
+    this.level = rest; this.black = 9;
+    const n = this.o.count; this.target = Array(n).fill(1); this.m = Array(n).fill(1); this.each = this.m.map(() => new Guard(rest)); this.levels = Array(n).fill(rest);
+    this.room = {down: false, top: rest * rest, low: 0, fell: -9, last: -9}; this.fade = 0.2; this.gap = 1.5; this.eased = -9; this.pick = 'all'; this.turn = 0; this.lucky = 0; this.due = false; this.moved = -9; this.cycle = null; this.swap = -9; this.bars = 1; this.drift = 1; this.text = 'Waiting for Logic';
+  }
+  /* A MIDI message, at a time in seconds. */
+  midi(d, t) {
+    const [s, a, b] = d, k = s & 0xf0;
+    if (s === 0xf8) { this.clock.tick(t); this.ticking = true; this.heard = t; return; }
+    if (s === 0xfa || s === 0xfb || s === 0xfc || k === 0x90 || k === 0x80 || (k === 0xb0 && (a === 123 || a === 120))) { this.queue.push([t + Math.max(0, this.o.late) / 1000, s, a, b]); this.queue.sort((x, y) => x[0] - y[0]); }
+  }
+  apply([t, s, a, b]) {
+    const k = s & 0xf0;
+    if (s === 0xfc) this.stopping = t + 0.3;                       // Logic also sends stop, then continue, when a cycle jumps
+    else if (s === 0xfa || s === 0xfb) this.stopping = Infinity;
+    else if (k === 0xb0) this.release(t);
+    else if (k === 0x90 && b > 0) {
+      const group = groupOf(a); if (!group) return;
+      const beat = this.clock.at(t);
+      if (!this.on) { this.zero = beat; this.on = true; this.bars = 0; this.turn = 0; this.cycle = 0; this.due = false; this.pick = null; }          // the first note after silence is the 1
+      else {   // later notes that land on the 1 only correct small errors
+        const bar = this.o.beats, off = beat - this.zero - Math.round((beat - this.zero) / bar) * bar;
+        if (Math.abs(off) < (this.ticking ? 0.06 : 0.25)) this.zero += off;
+      }
+      if (group === 'color' && this.move === 'follow' && this.fresh) this.due = true;   // each new note moves on to the next light
+      if (group === 'color') this.fresh = true;
+      const old = this.notes.get(a);
+      this.notes.set(a, {n: ++this.order, end: Infinity, again: old && old.end === Infinity ? t : -9});
+      for (const [n, v] of this.notes) if (v.end < Infinity && groupOf(n) === group) this.notes.delete(n);
+    } else if (this.notes.has(a)) {
+      const v = this.notes.get(a);
+      if (t - v.again < 0.02) v.again = -9;   // the end of the last pass, arriving just after the new one began
+      else v.end = Math.min(v.end, t + HOLD);
+    }
+  }
+  release(t) { for (const v of this.notes.values()) v.end = Math.min(v.end, t); }
+  latest(f) { let best = null, n = -1; for (const [k, v] of this.notes) if (f(k) && v.n > n) { best = k; n = v.n; } return best; }
+  step(now) {
+    if (this.t === null) this.t = now;
+    let dt = Math.min(0.25, now - this.t); if (dt <= 0) return this.out();
+    const n = Math.ceil(dt / 0.01), h = dt / n; this.t = now - dt;
+    for (let i = 0; i < n; i++) { this.t += h; this.one(h); }
+    return this.out();
+  }
+  one(dt) {
+    const t = this.t;
+    while (this.queue.length && this.queue[0][0] <= t) this.apply(this.queue.shift());
+    if (this.ticking && t - this.heard > 2) { this.ticking = false; this.release(t); }      // Logic went quiet
+    if (t >= this.stopping) { this.stopping = Infinity; this.release(t); }
+    for (const [n, v] of this.notes) if (v.end <= t) this.notes.delete(n);
+    if (!this.notes.size) this.on = this.fresh = false;
+    const color = this.latest(isColor), m = this.latest(isMove), move = this.steady ? 'steady' : m === null ? 'pulse' : MOVES[m][1];
+    this.move = move;     if (color === DRIFT) {   // back and forth through the palette, staying out of red
+      const lo = Math.max(SHARP_RED, Math.min(...this.o.hues)), hi = Math.max(lo + 30, ...this.o.hues), g = this.goal + this.drift * 4 * dt;
+      if (g > hi) this.drift = -1; else if (g < lo) this.drift = 1;
+      this.goal = clamp(g, lo, hi);
+    } else if (color !== null) this.goal = this.o.hues[COLOR_NOTES.indexOf(color)];
+    const goal = this.goal, red = Math.min(goal, this.hue) < SHARP_RED, hard = HARD(move) && !red;
+    this.p.sharp = hard;
+
+    // the shape of the light
+    const now = this.clock.at(t - CHORD - Math.min(0, this.o.late) / 1000);
+    if (now > this.now || this.now - now > 0.5) this.now = now;   // a wobble in the clock never runs the light backward
+    const beat = this.now - this.zero, every = this.notes.has(EVERY) && move !== 'breath' && !this.steady,
+      bar = every ? 1 : this.o.beats, sec = bar * 60 / this.clock.bpm;   // one cycle: a bar, or a beat
+    if (every && this.on) this.eased = t;   // the pulse that follows the last quick one may still come and go on time
+    this.gap = !(every || t - this.eased < 0.6) ? 1.5 : move === 'follow' ? 0.4 : 0.34;
+    let want = this.rest, most = 2, x = 0, into = 9;
+    if (this.on) {
+      const least = move === 'breath' ? 5 : every ? 0.4 : 1.6, slow = this.notes.has(SLOWER) ? 2 : 1;
+      let bars = Math.max(1, this.bars / this.slow || 1); this.slow = slow;
+      if (move !== this.was || every !== this.quick) bars = 1;
+      this.quick = every;
+      while (bars > 1 && bars / 2 * sec >= least) bars /= 2;
+      while (bars * sec < least * (every ? 0.98 : 0.96)) bars *= 2;
+      this.was = move; this.bars = bars * slow;
+      const len = this.bars * bar; x = ((beat / len) % 1 + 1) % 1; const long = this.bars * sec, cycle = Math.floor(beat / len); into = x * long;
+      if (cycle !== this.cycle) { if (move !== 'follow' && cycle > 0) this.due = true; this.cycle = cycle; }
+      const pulse = `${move} ${hard} ${Math.floor(beat / len)} ${goal}`;     // how deep each pulse goes is settled as it starts
+      if (pulse !== this.pulse) { this.pulse = pulse; this.D = (hard ? 1 : depthFor(Math.min(this.clock.bpm, MAX_BPM), goal)) * this.dark; }
+      const D = this.D;
+      if (move === 'pulse') { want = 1 - D * (1 - (x < 0.92 ? 0.5 + 0.5 * Math.cos(Math.PI * x / 0.92) : 0)); most = 1 / clamp(0.12 * long, every ? 0.05 : 0.17, 0.3); }
+      else if (move === 'sine') { want = 1 - D * (1 - swell(x, 0.5)); most = 14; }
+      else if (move === 'rise') { want = 1 - D * (1 - x); most = every ? 14 : 6; }
+      else if (move === 'square') { want = 1 - D * (1 - squareAt(x, this.o)); most = 40; }
+      else if (move === 'sharp') { const on = Math.min(0.16, every ? 0.25 * long : 0.1 * sec); want = 1 - D * (1 - punchAt(x, on, long, this.o)); most = 40; }
+      else if (move === 'breath') { want = 1 - D * (1 - swell((x + 0.58) % 1, 0.42)); most = 2; }
+      else if (move === 'steady') { want = this.steady ? 0.6 : 0.8; most = this.steady ? 0.5 : every ? 14 : 3; }
+      else { want = color === null ? this.rest : 1; most = color === null ? 1.5 : 6; }
+      if (red) most = Math.min(most, 6);
+      if (this.notes.has(HALF) && !this.steady) want *= 0.5;
+      if (beat < 0) want = this.level;
+      this.fade = clamp((long - this.gap) * 0.7, 0.06, 0.2);
+    }
+    if (this.on && [...this.notes.values()].every(v => v.end < Infinity)) want = Math.min(want, this.level);   // the loop may be over: start nothing new
+    this.x = x;
+
+    /* Color. It drifts while the light is on, and changes at once only while the light is dark.
+       So a new color on a lit light dips through dark first. Red and blue stay 3 seconds apart. */
+    const gap = Math.abs(goal - this.hue), cross = (goal < 30 && this.hue > 180) || (goal > 180 && this.hue < 30);
+    const room = Math.max(this.level, ...this.levels);
+    this.black = room < 0.03 ? this.black + dt : 0;
+    this.waiting = cross && t - this.swap < 3 && this.black < 3;
+    if (this.waiting) { /* keeps the color it has */ }
+    else if (room < 0.03) { if (gap > 20) this.swap = t; this.hue = goal; }
+    else if (gap <= 20 || this.steady) this.hue += clamp(goal - this.hue, -8 * dt, 8 * dt);
+    else if (this.on) { want = 0; most = 6; }
+    this.level = this.guard.move(want, most * dt, t, this.gap);
+    this.choose(dt, into, room < 0.03);
+  }
+  /* Which lights carry the level. The room's limit is one: a move to other lights counts as a pulse, so moves
+     come with the pulse or 1.5 seconds after the last, and fade across with the room's total light held even. */
+  choose(dt, into, dark) {
+    const t = this.t, gap = this.gap, k = this.steady ? null : this.latest(isPick), pick = k === null ? 'all' : PICKS[k][1];
+    if (this.on && (this.due || pick !== this.pick)) {
+      const soon = Math.min(0.15, gap * 0.35), onOne = into < soon, since = t - this.moved;
+      if (dark || (onOne && (since >= gap || since < soon)) || (since >= gap && (this.guard.falling || t - this.guard.fell >= gap))) {
+        if (this.due) { this.turn++; const n = this.o.count; if (n > 1) this.lucky = (this.lucky + 1 + Math.floor(Math.random() * (n - 1))) % n; }
+        this.due = false; this.pick = pick;
+        const next = chosen(pick, this.turn, this.o.count, this.lucky);
+        if (next.some((v, i) => v !== this.target[i]) && !dark) {
+          if (since >= gap) this.moved = t;
+          if (!onOne) this.guard.fell = t + 0.2;
+        }
+        this.target = next;
+      }
+    } else if (!this.on && this.rest) this.target = this.target.map(() => 1);
+    const f = dt / this.fade;
+    this.m = this.m.map((m, i) => dark ? this.target[i] : m + clamp(this.target[i] - m, -f, f));
+    const want = this.m.map((m, i) => Math.min(this.level * Math.sqrt(m), this.target[i] ? 1 : this.levels[i]));   // the root, because the lights square the level
+    /* The same guard for all the lights added together: if the room dimmed less than 1.5 seconds ago and has
+       brightened since, no light may dim yet. */
+    const sum = a => a.reduce((x, v) => x + v * v, 0) / a.length, R = this.room;
+    if (R.down ? false : sum(want) < R.top - 0.01) {
+      if (t - R.fell < gap) want.forEach((v, i) => { want[i] = Math.max(v, this.levels[i]); });
+      else { R.down = true; R.fell = R.last = t; R.low = R.from = R.top; }
+    }
+    this.levels = this.each.map((g, i) => g.move(want[i], 60 * dt, t, gap));
+    const now = sum(this.levels);
+    if (R.down) {
+      if (now < R.low - 1e-6) {
+        if (t - R.last > 0.03) R.stage = {t, from: R.low};   // it had paused on the way down: a real further drop counts from here
+        if (R.stage && now < R.stage.from - 0.015) { R.fell = R.stage.t; R.from = R.stage.from; R.stage = null; }
+        if (now > R.from - 0.03) R.fell = t;   // a slow start doesn’t count until it shows
+        R.last = t; R.low = now;
+      }
+      else if (now > R.low + 0.01) { R.down = false; R.stage = null; R.top = now; }
+    } else R.top = Math.max(R.top, now);
+  }
+  out() {
+    const c = this.latest(isColor);
+    this.text = !this.on ? (this.ticking ? 'Hearing Logic, waiting for a note' : 'Waiting for Logic')
+      : `${c === DRIFT ? 'Drifting' : c === null ? 'Same color' : hueName(this.goal)}, ${{sine: 'sine', pulse: 'falling saw', rise: 'rising saw', square: 'square', sharp: 'punch', breath: 'breath', steady: 'steady', follow: 'following the notes'}[this.move]}${this.pick && this.pick !== 'all' ? ', ' + Object.values(PICKS).find(p => p[1] === this.pick)[0].toLowerCase() : ''}${this.gap < 1.5 ? ', every beat' : ''}`;
+    return {level: this.level, levels: this.levels, hue: this.hue, T: this.clock.bpm, text: this.text, on: this.on};
+  }
+}
+</script>
+
+<script id="app">
+const $ = id => document.getElementById(id);
+const rgb = (h, level = 1) => {
+  const s = 0.78, l = 0.55, a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return `rgb(${[f(0), f(8), f(4)].map(v => Math.round(255 * v * level)).join(',')})`;
+};
+const mins = s => s < 90 ? `${Math.max(1, Math.round(s))} sec` : `${Math.round(s / 60)} min`;
+
+const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+
+/* ---------- presets ---------- */
+const KEY = 'quale-machine-1';
+const BUILT = {'Party, 40 minutes': {...DEFAULT}, 'Short, 30 minutes': {...DEFAULT, parts: TABLE[30]}, 'Long, 65 minutes': {...DEFAULT, parts: TABLE[65]}, 'Gentler, up to 140': {...DEFAULT, top: 140}, 'Sharp flashes, 40 minutes': {...DEFAULT, sharp: true}};
+let store = {mine: {}, name: 'Party, 40 minutes', cur: null};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') store = {...store, ...s, mine: s.mine && typeof s.mine === 'object' ? s.mine : {}}; } catch (e) {}
+let P = clean(store.cur || BUILT['Party, 40 minutes']);
+const save = () => { store.cur = P; try { localStorage.setItem(KEY, JSON.stringify(store)); return true; } catch (e) { return false; } };
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const lookup = n => own(store.mine, n) ? store.mine[n] : own(BUILT, n) ? BUILT[n] : null;
+
+/* ---------- the curve ---------- */
+function curve(svg, p, dur, dot) {
+  const total = dur.reduce((a, b) => a + b, 0), X = s => 30 + s / total * 940, Y = b => 250 - b / 150 * 220;
+  const at = [0]; dur.forEach(d => at.push(at.at(-1) + d));
+  const id = svg.id + 'g', stops = p.hues.map((h, i) => `<stop offset="${i / 3}" stop-color="${rgb(h)}"/>`).join('');
+  let wave = `M${X(at[5])} ${Y(p.low)}`; const w = (X(at[6]) - X(at[5])) / 10;
+  for (let n = 0; n < 5; n++) wave += `q${w / 2} -26 ${w} 0t${w} 0`;
+  const label = (a, b, n) => X(b) - X(a) > 62 ? `<text x="${(X(a) + X(b)) / 2}" y="288" text-anchor="middle" font-size="16" fill="#a5a19a">${n}</text>` : '';
+  svg.innerHTML = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${Y(START)}" y2="${Y(p.top)}">${stops}</linearGradient></defs>
+  <line x1="30" x2="970" y1="262" y2="262" stroke="#37342f"/>
+  ${at.slice(1, 6).map(s => `<line x1="${X(s)}" x2="${X(s)}" y1="20" y2="262" stroke="#24221f"/>`).join('')}
+  <path d="M${X(at[1])} ${Y(START)}L${X(at[2])} ${Y(p.top)}L${X(at[3])} ${Y(p.top)}L${X(at[4])} ${Y(START)}L${X(at[5])} ${Y(p.low)}" fill="none" stroke="url(#${id})" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="${wave}" fill="none" stroke="${rgb(p.hues[0])}" stroke-width="4" stroke-linecap="round"/>
+  ${NAMES.map((n, i) => label(at[i], at[i + 1], n)).join('')}
+  ${dot ? '<circle r="13" fill="#fff"/>' : ''}`;
+  if (dot) { const c = svg.querySelector('circle'); return st => { c.setAttribute('cx', X(at[st.i] + st.e)); c.setAttribute('cy', Y(st.i === 0 ? START : st.T)); }; }
+}
+
+/* ---------- the setup page ---------- */
+$('parts').innerHTML = NAMES.map((n, i) => `<div class="f" style="grid-template-columns:1fr 84px"><label for="part${i}">${n}</label><input id="part${i}" type="number" min="${LIMITS[i][0]}" max="${LIMITS[i][1]}" step="1"></div>`).join('');
+const barX = h => (HUE_MAX - h) / (HUE_MAX - HUE_MIN) * 100;
+$('track').style.background = `linear-gradient(90deg,${Array.from({length: 25}, (_, i) => rgb(HUE_MAX - i / 24 * (HUE_MAX - HUE_MIN))).join(',')})`;
+const dots = [0, 1, 2, 3].map(i => {
+  const d = document.createElement('div'); d.className = 'dot'; d.tabIndex = 0; d.setAttribute('role', 'slider'); $('bar').append(d);
+  d.setAttribute('aria-valuemin', HUE_MIN); d.setAttribute('aria-valuemax', HUE_MAX);
+  const set = h => { P.hues[i] = Math.round(clamp(h, HUE_MIN, HUE_MAX)); edited(); };
+  d.addEventListener('pointerdown', e => { d.setPointerCapture(e.pointerId); e.preventDefault(); d.focus(); });
+  d.addEventListener('pointermove', e => { if (d.hasPointerCapture(e.pointerId)) { const r = $('bar').getBoundingClientRect(); set(HUE_MAX - (e.clientX - r.left) / r.width * (HUE_MAX - HUE_MIN)); } });
+  d.addEventListener('keydown', e => { const k = {ArrowLeft: 3, ArrowRight: -3}[e.key]; if (k) { e.preventDefault(); set(P.hues[i] + k); } });
+  return d;
+});
+function draw() {
+  const total = P.parts.reduce((a, b) => a + b, 0);
+  $('len').value = total; $('lenO').value = `${total} min`;
+  $('topT').value = P.top; $('topO').value = `${P.top} BPM`;
+  $('low').value = P.low; $('lowO').value = `${P.low} BPM`;
+  $('breath').value = P.breath; $('breathO').value = `${P.breath} sec`;
+  $('dark').value = P.dark; $('darkO').value = P.dark === 100 ? 'fully' : `${P.dark}%`;
+  $('key').value = P.key; $('sharp').value = P.sharp ? '1' : '';
+  $('vol').value = P.vol; $('volO').value = P.vol ? `${P.vol}%` : 'off';
+  P.parts.forEach((m, i) => { if (document.activeElement !== $('part' + i)) $('part' + i).value = m; });
+  dots.forEach((d, i) => {
+    const bpm = Math.round(mix(START, P.top, i / 3));
+    d.style.left = barX(P.hues[i]) + '%'; d.style.background = rgb(P.hues[i]); d.textContent = bpm;
+    d.setAttribute('aria-label', `Color at ${bpm} BPM`); d.setAttribute('aria-valuenow', P.hues[i]);
+  });
+  curve($('curve1'), P, P.parts.map(m => m * 60));
+  const names = [...Object.keys(BUILT), ...Object.keys(store.mine).filter(n => !own(BUILT, n))], same = lookup(store.name) && JSON.stringify(clean(lookup(store.name))) === JSON.stringify(P);
+  $('preset').replaceChildren(...names.map(n => new Option(n, n)), ...(same ? [] : [new Option('Not saved yet', '')]));
+  $('preset').value = same ? store.name : '';
+  $('del').hidden = !(same && own(store.mine, store.name));
+}
+function edited() { P = clean(P); save(); draw(); }
+$('len').oninput = e => { P.parts = partsFor(+e.target.value); edited(); };
+$('topT').oninput = e => { P.top = +e.target.value; edited(); };
+$('low').oninput = e => { P.low = +e.target.value; edited(); };
+$('breath').oninput = e => { P.breath = +e.target.value; edited(); };
+$('key').replaceChildren(...KEYS.map((k, i) => new Option(`${k} minor or major`, i)));
+$('key').onchange = e => { P.key = +e.target.value; edited(); };
+$('sharp').onchange = e => { P.sharp = e.target.value === '1'; edited(); };
+$('dark').oninput = e => { P.dark = +e.target.value; edited(); };
+$('vol').oninput = e => { P.vol = +e.target.value; edited(); };
+NAMES.forEach((n, i) => { $('part' + i).onchange = e => { P.parts[i] = Math.round(num(e.target.value, P.parts[i])); e.target.blur(); edited(); }; });
+$('preset').onchange = e => { const p = lookup(e.target.value); if (p) { store.name = e.target.value; P = clean(JSON.parse(JSON.stringify(p))); save(); draw(); } };
+$('saveAs').onclick = () => { $('saveRow').hidden = !$('saveRow').hidden; if (!$('saveRow').hidden) $('saveName').focus(); };
+$('saveRow').onsubmit = e => {
+  e.preventDefault(); const n = $('saveName').value.trim(); if (!n) return;
+  if (own(BUILT, n)) { $('saveName').value = ''; $('saveName').placeholder = 'That name is taken'; return; }
+  store.mine = {...store.mine, [n]: clean(P)}; store.name = n; const ok = save();
+  $('saveName').value = ''; $('saveName').placeholder = ok ? 'Name this preset' : 'This browser won’t save presets'; $('saveRow').hidden = ok; draw();
+};
+$('del').onclick = () => { delete store.mine[store.name]; store.name = 'Party, 40 minutes'; save(); draw(); };
+
+/* ---------- drums ---------- */
+let ctx, out, noise;
+function audio() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 4; c.connect(ctx.destination);
+    ctx.bus = c;
+    noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
+    const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return ctx.resume();
+}
+/* The two notes of the low drum: the root and the fifth, which fit both minor and major.
+   They sit between 73 and 208 Hz, where a laptop's speakers can still be heard. */
+function notes(key) {
+  const root = 38 + (key + 10) % 12, fifth = root < 46 ? root + 7 : root - 5, hz = n => 440 * Math.pow(2, (n - 69) / 12);
+  return [hz(root), hz(fifth)];
+}
+function hit(c, to, h, when, key = P.key) {
+  const beat = h.k / 2, soft = h.g * mix(0.5, 1, ss(30, 70, h.T));
+  const brush = (type, f, g, len) => {
+    const s = c.createBufferSource(), q = c.createBiquadFilter(), a = c.createGain();
+    s.buffer = noise; q.type = type; q.frequency.value = f; q.Q.value = 0.8;
+    a.gain.setValueAtTime(g, when); a.gain.exponentialRampToValueAtTime(0.0005, when + len);
+    s.connect(q).connect(a).connect(to); s.start(when, Math.random() * 0.2, len + 0.02);
+  };
+  if (h.k % 2) { const g = soft * 0.1 * ss(95, 120, h.T); if (g > 0.003) brush('highpass', 6000, g, 0.05); return; }
+  const four = beat % 4, len = mix(1.1, 0.45, ss(30, 110, h.T));
+  const f = notes(key)[four ? 1 : 0], loud = soft * [0.95, 0.45, 0.65, 0.45][four];
+  for (const [n, type, g] of [[1, 'sine', loud], [2, 'triangle', loud * 0.16]]) {
+    const o = c.createOscillator(), a = c.createGain(); o.type = type;
+    o.frequency.setValueAtTime(f * n * 1.8, when); o.frequency.exponentialRampToValueAtTime(f * n, when + 0.045);
+    a.gain.setValueAtTime(0.0005, when); a.gain.exponentialRampToValueAtTime(Math.max(g, 0.0006), when + 0.006); a.gain.exponentialRampToValueAtTime(0.0005, when + len);
+    o.connect(a).connect(to); o.start(when); o.stop(when + len + 0.02);
+  }
+  brush('lowpass', 700, soft * 0.22, 0.05);
+  const tak = soft * 0.28 * ss(72, 92, h.T); if (four % 2 && tak > 0.003) brush('bandpass', 1900, tak, 0.09);
+}
+
+/* ---------- the lights ---------- */
+/* Plain DMX through a USB cable: a break, a zero, then one byte for each channel.
+   Only channels learned as a color or the dimmer are ever raised. Everything else stays at 0. */
+const LKEY = 'quale-machine-lights-1', ROLES = ['red', 'green', 'blue', 'amber', 'white', 'dimmer', 'off'];
+const TRIMS = {bright: ['Brightness', 10, 100, 70], floor: ['Lowest glow', 0, 25, 0], red: ['Red', 20, 100, 100], green: ['Green', 20, 100, 100], blue: ['Blue', 20, 100, 100], amber: ['Amber in the gold', 0, 100, 50]};
+let walk = null, port = null, writer = null, sending = false, lastSend = 0, kinds = [], cur = 0, learn = null;
+const dmx = new Uint8Array(513);
+try { kinds = [].concat(JSON.parse(localStorage.getItem(LKEY)) || []).map(cleanKind).filter(Boolean); } catch (e) {}
+function cleanKind(m) {
+  if (!m || !Array.isArray(m.roles)) return null;
+  const roles = m.roles.slice(0, 16).map(x => ROLES.includes(x) ? x : 'off');
+  if (!['red', 'green', 'blue'].every(c => roles.includes(c))) return null;
+  const k = {addr: Math.round(clamp(num(m.addr, 1), 1, 497)), roles};
+  for (const t in TRIMS) k[t] = clamp(num(m[t], TRIMS[t][3]), TRIMS[t][1], TRIMS[t][2]);
+  return k;
+}
+const saveKinds = () => { try { localStorage.setItem(LKEY, JSON.stringify(kinds)); } catch (e) {} };
+/* Sets every kind of light to one color. White is never used, so the colors stay full. */
+function lamps(hue, room, levels) {   // levels: one for each light, when each has its own address
+  dmx.fill(0);
+  const c = rgb(hue).match(/\d+/g).map(x => Math.pow(x / 255, 2.2)), gold = ss(15, 40, hue) * (1 - ss(55, 80, hue));
+  for (const [n, k] of kinds.entries()) {
+    const level = levels && kinds.length > 1 ? levels[n % levels.length] : room; if (level < 0.03) continue;   // off means every channel at 0, so nothing is left glowing
+    // the level is squared, because half the power still looks quite bright
+    const top = mix(k.floor / 100, 1, level * level) * k.bright / 100, dim = k.roles.includes('dimmer');
+    const v = {red: c[0] * k.red / 100, green: c[1] * k.green / 100, blue: c[2] * k.blue / 100}, m = Math.max(...Object.values(v));
+    if (run && run.s.p.sharp) v.green = Math.max(v.green, 0.27 * v.red);   // keeps sharp flashes out of deep red, whatever the sliders say
+    for (const x in v) v[x] /= m;
+    v.amber = gold * k.amber / 100;
+    k.roles.forEach((role, i) => {
+      if (role === 'dimmer') dmx[k.addr + i] = Math.round(255 * top);
+      else if (role in v) dmx[k.addr + i] = Math.round(255 * v[role] * (dim ? 1 : top));
+    });
+  }
+}
+const glow = () => lamps(P.hues[0], GLOW);
+function light(hue, level, levels) {
+  $('play').style.background = rgb(hue, levels ? Math.sqrt(levels.reduce((a, v) => a + v * v, 0) / levels.length) : level);
+  if (!learn && !walk) lamps(hue, level, levels);
+}
+async function send() {
+  if (!writer || sending) return;
+  const n = Math.max(96, ...kinds.map(k => k.addr + 16), learn ? learn.addr + 16 : 0) + 1, size = Math.min(513, n);
+  if (performance.now() - lastSend < size * 0.044 + 12) return;   // let the last message finish first
+  sending = true;
+  try {
+    await port.setSignals({break: true}); await port.setSignals({break: false});
+    lastSend = performance.now(); await writer.write(dmx.slice(0, size));
+  } catch (e) { lost(); }
+  sending = false;
+}
+function lost() {
+  if (!port) return;
+  const p = port; port = null; try { writer.releaseLock(); } catch (e) {} writer = null; p.close().catch(() => {});
+  if (run && !run.stopAt) { $('msg').textContent = 'The lights have lost their cable. The drums and the screen carry on. Plug it back in to reconnect.'; $('msg').hidden = false; }
+  if (!$('lights').hidden) $('lightErr').textContent = learn ? 'The cable came out. Plug it in and start again.' : 'The cable is out. Plug it back in to go on.';
+  if (learn) { learn = null; page('L1'); }
+  lightLabel();
+}
+async function open(p) {
+  await p.open({baudRate: 250000, dataBits: 8, stopBits: 2, parity: 'none', bufferSize: 1024});
+  port = p; writer = p.writable.getWriter(); dmx.fill(0);
+  if (!run) glow();
+  if (run && !run.stopAt) $('msg').hidden = true;
+  $('lightErr').textContent = ''; lightLabel();
+}
+function lightLabel() { $('lightBtn').textContent = !kinds.length ? 'Set up lights' : port ? 'Lights are connected' : 'Connect the lights'; }
+async function plug() {
+  if (port) return true;
+  if (!navigator.serial) { $('lightErr').textContent = 'This browser can’t reach the cable. Open this page in Chrome on the Mac.'; return false; }
+  let p; try { p = await navigator.serial.requestPort(); } catch (e) { $('lightErr').textContent = 'No cable was chosen. It usually has “usbserial” or “USB” in its name.'; return false; }
+  try { await open(p); return true; } catch (e) { $('lightErr').textContent = 'The cable wouldn’t open. Close anything else that uses it, unplug it, and plug it back in.'; return false; }
+}
+const page = id => { for (const x of ['L1', 'L2', 'L3']) $(x).hidden = x !== id; };
+function closeLights() { learn = null; walk = null; glow(); $('lights').hidden = true; $('lightErr').textContent = ''; }
+let trying = [0, 0.7];
+function check(i) {
+  learn = null; walk = null; cur = i; page('L3'); const k = kinds[i];
+  $('walk').hidden = kinds.length < 2; $('ownN').value = Math.max(2, kinds.length > 1 ? kinds.length : G.count);
+  $('ownList').textContent = kinds.length < 2 ? 'Tune one light first. The rest copy it.' : 'Set each light’s own menu to its address, in order around the room: ' + kinds.map((x, n) => `light ${n + 1} is A${String(x.addr).padStart(3, '0')}`).join(', ') + '.';
+  $('kinds').replaceChildren(...(kinds.length < 2 ? [] : kinds.map((x, j) => { const b = Object.assign(document.createElement('button'), {textContent: `Lights at ${x.addr}`, onclick: () => check(j)}); b.setAttribute('aria-pressed', j === i); return b; })));
+  $('found').textContent = `Lights at ${k.addr}: ` + k.roles.map((x, n) => x === 'off' ? '' : `channel ${n + 1} is ${x}`).filter(Boolean).join(', ') + '. Every other channel stays at 0.';
+  $('tries').replaceChildren(...P.hues.map((h, n) => {
+    const b = Object.assign(document.createElement('button'), {textContent: `${Math.round(mix(START, P.top, n / 3))} BPM`, onclick: () => tryLamp(n, 0.7)});
+    b.style.background = rgb(h); b.style.color = '#000'; return b;
+  }), ...[['Lowest glow', 0.03], ['Off', 0]].map(([n, v]) => Object.assign(document.createElement('button'), {textContent: n, onclick: () => tryLamp(trying[0], v)})));
+  $('trims').replaceChildren(...Object.entries(TRIMS).filter(([t]) => t !== 'amber' || k.roles.includes('amber')).map(([t, [n, a, b]]) => {
+    const f = document.createElement('div'); f.className = 'f';
+    f.innerHTML = `<label for="t-${t}">${n}</label><input id="t-${t}" type="range" min="${a}" max="${b}"><output></output>`;
+    const inp = f.children[1], out = f.children[2]; inp.value = k[t]; out.value = k[t] + '%';
+    inp.oninput = () => { k[t] = +inp.value; out.value = k[t] + '%'; saveKinds(); tryLamp(trying[0], t === 'floor' ? 0.03 : trying[1] || 0.7); };
+    return f;
+  }));
+  tryLamp(0, 0.7);
+}
+const tryLamp = (n, level) => { walk = null; trying = [n, level]; lamps(P.hues[n], level); };
+/* One channel at a time. Most lights need their dimmer up before a color shows, so a first
+   channel that does nothing by itself is held up while the others are tried. */
+function begin1(hold, order) { learn = {...learn, hold, order, k: 0, roles: Array(learn.count).fill('off')}; next(); }
+function next() {
+  if (learn.k >= learn.order.length) return finish();
+  learn.t = performance.now(); page('L2');
+  $('chan').textContent = `Channel ${learn.order[learn.k] + 1} is rising slowly.`;
+  $('chanHelp').textContent = learn.hold === null ? '' : `Channel ${learn.hold + 1} is held up in case it’s the dimmer.`;
+}
+function finish() {
+  const L = learn, got = c => L.roles.includes(c), lit = L.order.filter(i => !['off', 'dimmer'].includes(L.roles[i]));
+  if (lit.length && L.hold !== null) L.roles[L.hold] = 'dimmer';
+  if (['red', 'green', 'blue'].every(got)) {
+    const k = cleanKind({...(L.edit === null ? {} : kinds[L.edit]), addr: L.addr, roles: L.roles});
+    if (L.edit === null) kinds.push(k); else kinds[L.edit] = k;
+    saveKinds(); lightLabel(); return check(kinds.indexOf(k));
+  }
+  // one color only, while another channel was held up: the held one is that color, and this one is the dimmer
+  if (L.hold !== null && lit.length === 1 && !L.tried.includes(lit[0])) return hold(lit[0]);
+  const h = L.left.find(i => !L.tried.includes(i));
+  if ((!lit.length || L.hold !== null) && h !== undefined) return hold(h);
+  learn = null; dmx.fill(0); page('L1');
+  $('lightErr').textContent = lit.length ? 'Red, green and blue weren’t all found. Try again, and give each channel a few seconds.' : 'Nothing lit up. Check the address on each light, that the cables run in order, and that the light isn’t in its own program or sound mode.';
+}
+function hold(h) { learn.tried.push(h); begin1(h, all(learn.count).filter(i => i !== h)); }
+const all = n => Array.from({length: n}, (_, i) => i);
+function answer(role) {
+  if (!learn || learn.k >= learn.order.length) return;
+  const L = learn, c = L.order[L.k]; dmx.fill(0); L.roles[c] = role === 'nothing' || role === 'other' ? 'off' : role;
+  // channel 1 by itself: a color means there's no dimmer to hold; nothing means it may be the dimmer
+  if (L.first) { L.first = false; if (role === 'nothing') return hold(0); }
+  L.k++; next();
+}
+[['Red', 'red'], ['Green', 'green'], ['Blue', 'blue'], ['Amber', 'amber'], ['White', 'white'], ['Nothing', 'nothing'], ['Another color, or it flashed or changed (space bar)', 'other']].forEach(([n, a], i) =>
+  $('answers').append(Object.assign(document.createElement('button'), {textContent: n, className: i === 6 ? 'wide' : '', onclick: () => answer(a)})));
+function learning() {
+  if (!learn || !learn.order) return;
+  const s = (performance.now() - learn.t) / 1000; dmx.fill(0);
+  if (learn.hold !== null) dmx[learn.addr + learn.hold] = Math.round(130 * ss(0, 1.5, s));
+  dmx[learn.addr + learn.order[learn.k]] = Math.round(130 * ss(0.5, 4, s));
+}
+let edit = null;   // which kind is being learned again, or null for a new one
+function askKind(e) {
+  edit = e; dmx.fill(0); page('L1'); $('lightErr').textContent = '';
+  $('addr').value = e === null ? Math.max(1, ...kinds.map(k => k.addr + k.roles.length)) : kinds[e].addr;
+  $('count').value = e === null ? 8 : kinds[e].roles.length;
+}
+$('connect').onclick = async () => {
+  const count = Math.round(clamp(num($('count').value, 8), 3, 16)), addr = Math.round(clamp(num($('addr').value, 1), 1, 497));
+  $('count').value = count; $('addr').value = addr;
+  const clash = kinds.find((k, i) => i !== edit && addr < k.addr + k.roles.length && k.addr < addr + count);
+  if (clash) { $('lightErr').textContent = `That overlaps the lights at ${clash.addr}. Use address ${clash.addr + clash.roles.length} or higher.`; return; }
+  if (!await plug()) return;
+  $('lightErr').textContent = '';
+  learn = {count, addr, edit, first: true, tried: [], left: all(count).slice(1).reverse()}; begin1(null, all(count));
+};
+$('lightBtn').onclick = async () => {
+  askKind(kinds.length ? 0 : null); $('lights').hidden = false;
+  if (kinds.length && await plug()) check(0);
+};
+$('lightsOk').onclick = closeLights; $('relearn').onclick = () => askKind(cur); $('another').onclick = () => askKind(null);
+$('same').onclick = () => {   // kept in order around the room, for when each light moves by itself
+  const addr = Math.max(...kinds.map(k => k.addr + k.roles.length)); if (addr > 497) return;
+  kinds.push(cleanKind({...kinds[cur], addr})); saveKinds(); check(kinds.length - 1);
+};
+$('own').onclick = () => {
+  const n = Math.round(clamp(num($('ownN').value, 6), 2, 24)), k = kinds[cur], size = k.roles.length;
+  if (kinds.some(x => x.roles.join() !== k.roles.join())) { $('lightErr').textContent = 'This only works when every light is the same kind. Use “Same light, another address” instead.'; return; }
+  if (n * size > 512) { $('lightErr').textContent = `Only ${Math.floor(512 / size)} of these fit on one cable.`; return; }
+  $('lightErr').textContent = ''; kinds = Array.from({length: n}, (_, i) => cleanKind({...k, addr: 1 + i * size})); saveKinds(); lightLabel(); check(0);
+};
+/* One light at a time, slowly, to check the order around the room. */
+$('walk').onclick = () => { walk = {t: performance.now()}; };
+function walking() {
+  if (!walk) return;
+  const x = (performance.now() - walk.t) / 2000, i = Math.floor(x);
+  if (i >= kinds.length || $('lights').hidden) { walk = null; return tryLamp(0, 0.7); }
+  lamps(P.hues[0], 0, kinds.map((_, n) => n === i ? 0.8 * (1 - swell(x % 1, 0.5)) : 0));
+}
+$('forget').onclick = () => { kinds.splice(cur, 1); saveKinds(); lightLabel(); kinds.length ? check(0) : askKind(null); };
+document.querySelectorAll('.closeL').forEach(b => b.onclick = closeLights);
+if (navigator.serial) {
+  navigator.serial.addEventListener('disconnect', e => { if (e.target === port || e.port === port) lost(); });
+  const again = async () => { if (port || !kinds.length) return; const [p] = await navigator.serial.getPorts(); if (p && !port) await open(p).catch(() => {}); };
+  navigator.serial.addEventListener('connect', again); again();
+}
+lightLabel();
+
+/* ---------- following Logic ---------- */
+const GKEY = 'quale-machine-logic-1';
+let got = {}, G = cleanLogic(null), midi = null, monitor = null, live = false, lastNote = null;
+try { G = cleanLogic(JSON.parse(localStorage.getItem(GKEY))); } catch (e) {}
+const saveG = () => { G = cleanLogic(G); try { localStorage.setItem(GKEY, JSON.stringify(G)); } catch (e) {} };
+/* The note map, on the setup page and while playing. While playing, a press holds that note, as a backup for Logic. */
+const WAVES = Object.fromEntries(Object.entries({sine: 'M1 2C10 2 13 14 23 14S36 2 45 2', pulse: 'M1 14V2L44 14V2', rise: 'M1 14L44 2V14', square: 'M1 14V2H23V14H45', sharp: 'M1 14V2H6V14H45', breath: 'M1 14C12 14 12 2 23 2S34 14 45 14', steady: 'M1 5H45'})
+  .map(([k, d]) => [k, `<svg viewBox="0 0 46 16" width="46" height="16" style="display:block;margin-top:5px" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="${d}"/></svg>`]));
+function keymap(el, press) {
+  const make = (n, name, h) => {
+    const b = document.createElement('button'); b.dataset.n = n; b.innerHTML = `<b>${noteName(n)}</b>${name}`;
+    if (h !== undefined) b.style.borderBottom = `4px solid ${rgb(h)}`;
+    if (press) b.onclick = () => press(n); else b.tabIndex = -1;
+    return b;
+  };
+  const row = list => { const d = document.createElement('div'); d.append(...list); return d; };
+  el.replaceChildren(row([...COLOR_NOTES.map((n, i) => make(n, hueName(G.hues[i]), G.hues[i])), make(DRIFT, 'Slow drift')]),
+    row(Object.entries(MOVES).filter(([, m]) => m[1] !== 'follow').map(([n, [name, m]]) => { const b = make(+n, name); b.insertAdjacentHTML('beforeend', WAVES[m]); return b; })),
+    row([make(49, MOVES[49][0]), make(HALF, 'Half as bright'), make(SLOWER, 'Half as often'), make(EVERY, 'Every beat')]),
+    row(Object.entries(PICKS).sort((a, b) => /60|62|64|65|67|69|71/.test(b[0]) - /60|62|64|65|67|69|71/.test(a[0]) || a[0] - b[0]).map(([n, [name]]) => make(+n, name))));
+}
+const lit = (el, on) => el.querySelectorAll('[data-n]').forEach(b => b.classList.toggle('on', on(+b.dataset.n)));
+const down = new Set();
+let picked = 0;   // the color being changed
+function drawKeys() {
+  keymap($('map')); keymap($('keys'), n => { if (run && run.live && !run.stopAt) hear([run.s.notes.has(n) ? 0x80 : 0x90, n, 100], performance.now()); });
+  COLOR_NOTES.forEach((n, i) => { const b = $('map').querySelector(`[data-n="${n}"]`); b.tabIndex = 0; b.setAttribute('aria-pressed', i === picked); b.style.outline = i === picked ? '2px solid #a5a19a' : ''; b.onclick = () => { picked = i; drawKeys(); $('lHue').focus(); }; });
+  $('lHueL').textContent = `Color of ${noteName(COLOR_NOTES[picked])}`; $('lHue').value = G.hues[picked]; $('lHueO').value = hueName(G.hues[picked]);
+  const name = Object.keys(PALETTES).find(k => PALETTES[k].join() === G.hues.join()) || '';
+  document.querySelectorAll('.palette').forEach(el => { el.replaceChildren(...Object.keys(PALETTES).map(k => new Option(k, k)), ...(name ? [] : [new Option('My own', '')])); el.value = name; });
+}
+const setHues = h => { G.hues = h; saveG(); if (run && run.live) run.s.o.hues = G.hues; drawKeys(); };
+$('lHue').style.background = `linear-gradient(90deg,${Array.from({length: 25}, (_, i) => rgb(mix(HUE_MIN, HUE_MAX, i / 24))).join(',')})`;
+$('lHue').oninput = e => setHues(G.hues.map((h, i) => i === picked ? +e.target.value : h));
+function hear(d, ms) {
+  const now = performance.now(), t = (Math.abs(ms - now) < 1000 ? ms : now) / 1000, k = d[0] & 0xf0;
+  if (run && run.live) { if (!run.stopAt) { run.s.midi(d, t); tick(); } return; }
+  if (!monitor) return;
+  if (d[0] === 0xf8) got.clock = true; else if (k === 0x90 && d[2]) got.notes = true;
+  if (d[0] === 0xf8) { monitor.tick(t); monitor.on = t; }
+  else if (k === 0x90 && d[2]) { down.add(d[1]); lastNote = d[1]; } else if (k === 0x80 || k === 0x90) down.delete(d[1]);
+  else if (d[0] === 0xfc) down.clear();
+}
+const inputs = () => midi ? [...midi.inputs.values()].filter(p => p.state !== 'disconnected') : [];
+function ports() {
+  const list = inputs(), names = [...new Set(list.map(p => p.name))];
+  const name = G.port || names.find(n => /iac|logic pro virtual/i.test(n)) || '';
+  $('lPort').replaceChildren(new Option(names.length ? 'Choose…' : 'Nothing found yet', ''), ...names.map(n => new Option(n, n)), ...(name && !names.includes(name) ? [new Option(`${name} (not found)`, name)] : []));
+  $('lPort').value = name;
+  let one = false; for (const p of list) { const use = p.name === name && !one; one = one || use; p.onmidimessage = use ? e => hear(e.data, e.timeStamp || performance.now()) : e => { if (e.data[0] === 0xf8) got.other = p.name; }; }
+  if (run && run.live && !run.stopAt) {
+    if (!one && run.heardPort) { run.s.release(performance.now() / 1000); say('Logic’s MIDI connection is gone. The lights are resting.'); }
+    else if (one) $('msg').hidden = true;
+    run.heardPort = one;
+  }
+  return one;
+}
+const say = m => { $('msg').textContent = m; $('msg').hidden = false; };
+async function listen() {
+  if (!navigator.requestMIDIAccess) { $('hear').textContent = 'This browser can’t receive MIDI. Open this page in Chrome on the Mac.'; return; }
+  try { if (!midi) { midi = await navigator.requestMIDIAccess(); midi.onstatechange = ports; } ports(); }
+  catch (e) { $('hear').textContent = 'Chrome was not allowed to use MIDI. Click the icon at the left of the address bar, allow MIDI, and reload this page.'; }
+}
+function hearing() {
+  if ($('logic').hidden) return;
+  if (midi) {
+    const on = monitor.on && performance.now() / 1000 - monitor.on < 1, known = lastNote !== null && groupOf(lastNote);
+    const port = $('lPort').value, here = inputs().some(p => p.name === port);
+    const tempo = `Hearing Logic’s tempo: ${monitor.bpm.toFixed(1)} BPM.`;
+    $('hear').textContent = (!port ? (inputs().length ? 'Choose what to listen to. For Logic, that’s the IAC Driver.' : 'Chrome sees no MIDI at all. Check step 1 below, then reload this page.')
+      : !here ? `${port} isn’t there. Check step 1 below.`
+      : on && got.notes ? tempo
+      : on ? tempo + ' No notes yet. Start your light loop. If this stays, check step 4 below: the lights track has to send to this port.'
+      : got.notes ? 'Notes are arriving, but no tempo. While Logic plays, that means Clock isn’t ticked for this port. Check step 3 below.'
+      : got.other ? `Nothing here, but a tempo is arriving on ${got.other}. Choose that instead, or change the destination in Logic.`
+      : `Nothing has arrived from ${port} yet. Press play in Logic. If this stays, check steps 3 and 4 below.`)
+      + (lastNote === null ? '' : ` Last note: ${noteName(lastNote)}${known ? '' : ', which isn’t used'}.`);
+    lit($('map'), n => down.has(n));
+  }
+  setTimeout(hearing, 100);
+}
+const lights = () => kinds.length > 1 ? kinds.length : G.count;
+function drawG() {
+  $('lCount').value = lights(); $('lCount').disabled = kinds.length > 1;
+  $('countNote').textContent = kinds.length > 1 ? 'From the light setup, in the order you added them.' : kinds.length ? 'Shown on the screen only for now. Your lights share one address, so they all play together until each has its own. That’s in the light setup.' : 'Shown on the screen until you set up lights.';
+  $('lBeats').value = G.beats; $('lRest').value = G.rest; $('lLate').value = G.late; $('lLateO').value = G.late ? `${Math.abs(G.late)} ms ${G.late < 0 ? 'early' : 'late'}` : 'together'; $('lBpm').value = G.bpm; }
+/* The square and the punch, adjusted by hand, before or while they play. */
+const SHAPERS = {square: ['Square fade', 0, 100], squareOn: ['Square length', 15, 80], punch: ['Punch fade', 0, 100]};
+const drawing = f => `<svg viewBox="0 0 90 30" width="78" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M${Array.from({length: 87}, (_, i) => `${i + 2} ${(27 - 24 * f((i % 86) / 86)).toFixed(1)}`).join('L')}"/></svg>`;
+function drawShapes() {
+  document.querySelectorAll('.shapes').forEach(el => {
+    el.querySelector('p').innerHTML = 'Square ' + drawing(x => squareAt(x, G)) + 'Punch ' + drawing(x => punchAt(x, 0.16, 2, G));
+    for (const k in SHAPERS) { const i = el.querySelector(`[data-k=${k}]`); i.value = G[k]; i.nextElementSibling.value = G[k] + '%'; }
+  });
+}
+document.querySelectorAll('.shapes').forEach(el => {
+  el.innerHTML = '<p style="margin:4px 0"></p>' + Object.entries(SHAPERS).map(([k, [n, a, b]]) => `<label class="f"><span>${n}</span><input type="range" data-k="${k}" min="${a}" max="${b}" step="5"><output></output></label>`).join('');
+  if (el.id) el.insertAdjacentHTML('beforeend', '<label class="f"><span>Palette</span><select class="palette"></select></label>');
+  el.oninput = e => { const k = e.target.dataset.k; if (!k) return; G[k] = +e.target.value; saveG(); if (run && run.live) run.s.o[k] = G[k]; drawShapes(); };
+});
+drawShapes(); drawKeys();
+document.querySelectorAll('.palette').forEach(el => el.onchange = () => { if (PALETTES[el.value]) setHues([...PALETTES[el.value]]); });
+$('lPort').onchange = e => { G.port = e.target.value; saveG(); down.clear(); lastNote = null; got = {}; monitor = new Clock(G.bpm); ports(); };
+for (const [id, k] of [['lBeats', 'beats'], ['lRest', 'rest'], ['lCount', 'count'], ['lBpm', 'bpm']]) $(id).onchange = e => { G[k] = e.target.value; saveG(); drawG(); };
+$('lLate').oninput = e => { G.late = +e.target.value; saveG(); drawG(); };
+$('logicBtn').onclick = () => { got = {}; monitor = new Clock(G.bpm); down.clear(); lastNote = null; drawG(); $('logic').hidden = false; listen(); hearing(); };
+const closeLogic = () => { $('logic').hidden = true; };
+$('logicBack').onclick = closeLogic; $('logicGo').onclick = () => { closeLogic(); ask(false, true); };
+
+/* ---------- a session ---------- */
+/* The audio clock leads. A worker keeps the time steady even when the window is hidden. */
+const STEP = 0.01, AHEAD = 0.2;
+const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'], {type: 'text/javascript'})));
+let run = null, wake = null, idleT, preview = false;
+async function start(steady) {
+  $('note').hidden = true; $('play').classList.toggle('live', live);
+  if (live) return startLive(steady);
+  await audio();
+  out = ctx.createGain(); out.gain.value = P.vol / 100; out.connect(ctx.bus);
+  const s = new Session(P, {steady, preview});
+  run = {s, t0: ctx.currentTime + 0.1, q: [], shown: {level: GLOW, hue: P.hues[0], T: START, i: 0, e: 0}, place: curve($('curve2'), s.p, s.dur, true), stopAt: 0};
+  $('setup').hidden = true; $('play').hidden = false; $('msg').hidden = true; $('stay').setAttribute('aria-pressed', false);
+  $('stop').innerHTML = 'Stop<small>space bar</small>';
+  try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  busy(); tick(); requestAnimationFrame(frame);
+}
+async function startLive(steady) {
+  const s = new Show({...G, count: lights()}, P, {steady});
+  $('ring').replaceChildren(...s.levels.map((_, i) => { const d = document.createElement('i'), a = i / s.levels.length * 2 * Math.PI; d.style.left = 50 + 44 * Math.sin(a) + '%'; d.style.top = 50 - 44 * Math.cos(a) + '%'; d.textContent = i + 1; return d; }));
+  run = {s, live: true, shown: s.out(), stopAt: 0, heardPort: false};
+  $('setup').hidden = true; $('play').hidden = false; $('msg').hidden = true;
+  $('stop').innerHTML = 'Stop<small>space bar</small>';
+  ports(); if (!run.heardPort) say('Nothing is coming from Logic yet. You can still press the notes below.');
+  busy(); tick(); requestAnimationFrame(frame);
+  try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+function tick() { learning(); walking(); if (run) { if (!run.stopAt && !run.live) ahead(); follow(); } send(); }
+function ahead() {
+  const now = ctx.currentTime - run.t0;
+  if (now > run.s.t + 1) { run.t0 += now - run.s.t; }           // the Mac slept: carry on, don't race to catch up
+  while (run.s.t < ctx.currentTime - run.t0 + AHEAD) {
+    const st = run.s.step(STEP); run.q.push(st);
+    for (const h of st.hits) hit(ctx, out, h, Math.max(ctx.currentTime, run.t0 + h.t));
+  }
+}
+ticker.onmessage = tick;
+/* Shows what's being heard right now, on the screen and on the lights. */
+function follow() {
+  if (run.live && !run.stopAt) {
+    run.shown = run.s.step(performance.now() / 1000); light(run.shown.hue, run.shown.level, run.shown.levels);
+  } else if (!run.stopAt) {
+    const heard = ctx.currentTime - (ctx.outputLatency || 0) - run.t0;
+    while (run.q.length && run.q[0].t <= heard) run.shown = run.q.shift();
+    light(run.shown.hue, run.shown.level);
+  } else {
+    const k = ss(0, 2.5, (performance.now() - run.stopAt) / 1000), a = run.shown;
+    light(a.hue, mix(a.level, GLOW, k), a.levels && a.levels.map(v => mix(v, GLOW, k)));
+  }
+}
+function frame() {
+  if (!run) return;
+  follow();
+  if (run.live && !run.stopAt) {
+    $('bpm').textContent = Math.round(run.shown.T); $('where').textContent = run.shown.text; lit($('keys'), n => run.s.notes.has(n));
+    [...$('ring').children].forEach((d, i) => d.style.background = rgb(run.shown.hue, run.shown.levels[i]));
+  } else if (!run.stopAt) {
+    const a = run.shown; run.place(a);
+    $('bpm').textContent = a.i === 0 || a.i === 5 ? '–' : Math.round(a.T);
+    const left = run.s.dur[a.i] - a.e, goal = {1: run.s.p.top, 3: START, 4: run.s.p.low}[a.i];
+    $('where').textContent = a.done ? 'The session is over' : run.s.staying ? `${NAMES[a.i]}, staying` : goal ? `to ${goal} in ${mins(left)}` : `${NAMES[a.i]}, ${mins(left)}`;
+    if (ctx.state !== 'running') ctx.resume();
+    if (a.done) $('stop').firstChild.data = 'Finish';
+  }
+  requestAnimationFrame(frame);
+}
+function stop() {
+  if (!run) return;
+  if (run.stopAt) return;
+  run.stopAt = performance.now();
+  if (!run.live) out.gain.cancelScheduledValues(ctx.currentTime).setTargetAtTime(0, ctx.currentTime, 0.06);
+  $('msg').replaceChildren('Stopped. The light is easing to a steady glow. ', Object.assign(document.createElement('button'), {textContent: 'Back to setup', onclick: leave}));
+  $('msg').hidden = false; $('panel').hidden = true; $('play').classList.remove('idle'); clearTimeout(idleT);
+}
+function leave() {
+  run = null; $('panel').hidden = false; $('play').hidden = true; $('setup').hidden = false;
+  if (wake) { wake.release().catch(() => {}); wake = null; }
+  if (document.fullscreenElement) document.exitFullscreen();
+}
+function busy() {
+  $('play').classList.remove('idle'); clearTimeout(idleT);
+  if (run && !run.stopAt) idleT = setTimeout(() => $('play').classList.add('idle'), 5000);
+}
+const toggleStay = () => { const on = !run.s.staying; run.s.stay(on); $('stay').setAttribute('aria-pressed', on); };
+const goOn = () => { run.s.goOn(); $('stay').setAttribute('aria-pressed', false); };
+$('stop').onclick = stop; $('stay').onclick = toggleStay; $('goon').onclick = goOn;
+$('slower').onclick = () => run.s.nudge(-2); $('faster').onclick = () => run.s.nudge(2);
+const PULSE = $('pulseNote').innerHTML, SHARP = $('sharpNote').innerHTML;
+const ask = (p, l = false) => { preview = p; live = l; $('sharpNote').hidden = !P.sharp && !l;
+  $('sharpNote').innerHTML = l ? '<b>A loop that uses Square or Punch goes from dark to full on the 1, at most once every 1.5 seconds. With Every beat, any shape can pulse up to 2.5 times a second.</b> That’s close to the usual limit, 3 in any second, which was written for screens. It isn’t proof that strong lights in a dark room are safe.' : SHARP;
+  $('pulseNote').innerHTML = l ? PULSE.replace('on the first beat of every four', 'with your loops') : PULSE; $('note').hidden = false; $('goBack').focus(); };
+$('begin').onclick = () => ask(false); $('preview').onclick = () => ask(true);
+$('goPulse').onclick = () => start(false); $('goSteady').onclick = () => start(true); $('goBack').onclick = () => { $('note').hidden = true; $('begin').focus(); };
+$('play').addEventListener('pointermove', busy); $('play').addEventListener('pointerdown', busy);
+document.addEventListener('visibilitychange', async () => { if (run && !document.hidden) { try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} } });
+window.addEventListener('keydown', e => {
+  if (!run) {
+    if (learn && e.code === 'Space') { e.preventDefault(); if (!e.repeat) answer('other'); }
+    else if (e.key === 'Escape') { $('note').hidden = true; closeLogic(); if (!$('lights').hidden) closeLights(); }
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Space') { e.preventDefault(); stop(); return; }
+  if (run.stopAt) return;
+  const k = e.key.toLowerCase();
+  if (run.live && k !== 'f') return;
+  if (k === 's' && !e.repeat) toggleStay();
+  else if ((k === 'g' || k === 'arrowright') && !e.repeat) goOn();
+  else if (k === 'arrowup') { e.preventDefault(); run.s.nudge(1); }
+  else if (k === 'arrowdown') { e.preventDefault(); run.s.nudge(-1); }
+  else if (k === 'f') { document.fullscreenElement ? document.exitFullscreen() : $('play').requestFullscreen(); }
+  else return;
+  busy();
+}, true);
+window.addEventListener('keyup', e => { if ((run || learn) && e.code === 'Space') e.preventDefault(); }, true);
+window.addEventListener('beforeunload', e => { if (run && !run.stopAt && !run.shown.done) e.preventDefault(); });
+draw();
+
+/* ---------- the web version ---------- */
+/* Opening the app gets the newest version (see sw.js). An app left open only offers it, with a
+   button on the setup page. Nothing here reloads by itself, and nothing is looked up during a show. */
+if (location.protocol !== 'file:' && navigator.serviceWorker) {
+  let mine = null, checked = 0, ask = null;
+  $('version').hidden = false;
+  $('version').textContent = `This version is from ${new Date(document.lastModified).toLocaleString('en-US', {month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit'})}.`;
+  const look = async () => {
+    if (run || document.hidden || mine === null || Date.now() - checked < 60000) return;
+    checked = Date.now();
+    try { const r = await fetch('./', {cache: 'no-store'}); if (r.ok) $('update').hidden = await r.text() === mine; } catch (e) {}
+  };
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => caches.match('./')).then(async r => { if (r) mine = await r.text(); }).catch(() => {});
+  addEventListener('focus', look); document.addEventListener('visibilitychange', look); setInterval(look, 600000);
+  $('update').onclick = () => { if (!run) location.reload(); };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('install').hidden = false; });
+  $('install').onclick = () => { if (ask) ask.prompt(); ask = null; $('install').hidden = true; };
+  addEventListener('appinstalled', () => { $('install').hidden = true; });
+}
+</script>
+</body>
+</html>
