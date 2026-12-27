@@ -236,7 +236,7 @@ summary{cursor:pointer}
     <details id="padNew" style="margin-top:22px"><summary>Put the controller on the Elecrow</summary>
       <p>This replaces the program on the board now. Save a copy of that one first, and you can always put it back.</p>
       <ol>
-        <li>Plug the Elecrow into this Mac with its USB-C cable. Close anything else that is using it.</li>
+        <li>Unplug the lights’ USB cable from the Mac, so the two can’t be mixed up. Plug in the Elecrow with its USB-C cable. Close anything else that is using it.</li>
         <li>Press Save a copy, and choose the Elecrow. It is often called “USB Serial”. This takes about two minutes.</li>
         <li>Press Install. This takes about a minute. The board restarts by itself.</li>
       </ol>
@@ -866,7 +866,15 @@ function lightLabel() { $('lightBtn').textContent = !kinds.length ? 'Set up ligh
 async function plug() {
   if (port) return true;
   if (!navigator.serial) { $('lightErr').textContent = 'This browser can’t reach the cable. Open this page in Chrome on the Mac.'; return false; }
-  let p; try { p = await navigator.serial.requestPort(); if (pad.port === p) { $('lightErr').textContent = 'That is the touchscreen. Choose the other one.'; return false; } remember('lights', p); } catch (e) { $('lightErr').textContent = 'No cable was chosen. It usually has “usbserial” or “USB” in its name.'; return false; }
+  let p; pad.choosing = true;   // so nothing else takes the cable in the meantime
+  try {
+    p = await navigator.serial.requestPort();
+    if (pad.port === p) {
+      if (performance.now() - pad.heard < 3000) { $('lightErr').textContent = 'That is the touchscreen. Choose the other one.'; return false; }
+      await closePort();   // it was only being listened to
+    }
+    remember('lights', p);
+  } catch (e) { $('lightErr').textContent = 'No cable was chosen. It usually has “usbserial” or “USB” in its name.'; return false; } finally { pad.choosing = false; }
   try { await open(p); return true; } catch (e) { $('lightErr').textContent = 'The cable wouldn’t open. Close anything else that uses it, unplug it, and plug it back in.'; return false; }
 }
 const page = id => { for (const x of ['L1', 'L2', 'L3']) $(x).hidden = x !== id; };
@@ -1211,34 +1219,42 @@ draw();
 /* ---------- the touchscreen ---------- */
 /* An Elecrow board on a USB cable. It sends what was touched, and draws only what this page tells it, so the
    two can't disagree. Each message is one line that ends in * and a check value. */
-const PKEY = 'quale-machine-ports-1', PAD_VERSION = 2;
-const pad = {port: null, writer: null, reader: null, heard: -9, version: 0, touch: true, last: '', at: 0, frame: 0, busy: false, working: false};
+const PKEY = 'quale-machine-ports-1', PAD_VERSION = 3;
+const pad = {port: null, writer: null, reader: null, heard: -1e9, version: 0, touch: true, last: '', at: 0, frame: 0, busy: false, working: false, choosing: false, looked: 0, said: -9999};
 let known = {}; try { known = JSON.parse(localStorage.getItem(PKEY)) || {}; } catch (e) {}
 const idOf = p => { const i = p.getInfo ? p.getInfo() : {}; return `${i.usbVendorId}:${i.usbProductId}`; };
 function remember(what, p) { known[what] = idOf(p); try { localStorage.setItem(PKEY, JSON.stringify(known)); } catch (e) {} }
 const sum = s => [...s].reduce((a, c) => a ^ c.charCodeAt(0), 0).toString(16).padStart(2, '0');
 /* The lights and the board can use the same kind of USB chip, so when it isn't clear which is which, listen: only the board speaks. */
 let sorting = null;
-function sortPorts() { return sorting = (sorting || Promise.resolve()).then(sortOnce).catch(() => {}); }
+let sorts = 0;
+function sortPorts() { sorts++; return sorting = (sorting || Promise.resolve()).then(sortOnce).catch(() => {}).finally(() => { sorts--; }); }
 async function sortOnce() {
-  if (pad.working) return;
   for (const p of await navigator.serial.getPorts()) {
+    if (pad.working || pad.choosing) return;
     if (p === port || p === pad.port) continue;
     const id = idOf(p), lights = kinds.length && !port && (!known.lights || id === known.lights);
-    if (id === known.pad && !pad.port && await openPad(p, lights ? 5000 : 0)) continue;
+    if (id === known.pad && !pad.port && await openPad(p, lights ? 5000 : 8000)) continue;
+    if (pad.working || pad.choosing) return;
     if (lights && !port) await open(p).catch(() => {});
   }
 }
-/* wait: how long to listen before deciding that this isn't the board. 0 means it is known to be. */
+/* Listens for up to wait milliseconds, and lets go of a cable where nothing answers: it may be the lights' cable, or the board may have
+   stalled as it started. When there is time, it restarts the board once. */
 async function openPad(p, wait) {
   try { await p.open({baudRate: 115200, bufferSize: 4096}); } catch (e) { return false; }
   try { await p.setSignals({dataTerminalReady: false, requestToSend: false}); } catch (e) {}
-  Object.assign(pad, {port: p, writer: p.writable.getWriter(), reader: p.readable.getReader(), heard: -9, last: '', busy: false});
+  Object.assign(pad, {port: p, writer: p.writable.getWriter(), reader: p.readable.getReader(), heard: -1e9, last: '', busy: false});
   listenPad(p, pad.reader); drawPad();
-  if (!wait) return true;
-  for (const t = performance.now(); performance.now() - t < wait;) { if (pad.heard > 0 || pad.port !== p) break; await new Promise(r => setTimeout(r, 50)); }
+  let again = wait >= 8000;
+  for (const t = performance.now(); performance.now() - t < wait;) {
+    if (pad.heard > 0 || pad.port !== p) break;
+    if (again && performance.now() - t > 2500) { again = false; try { await p.setSignals({dataTerminalReady: false, requestToSend: true}); await new Promise(r => setTimeout(r, 100)); await p.setSignals({dataTerminalReady: false, requestToSend: false}); } catch (e) {} }
+    await new Promise(r => setTimeout(r, 50));
+  }
   if (pad.port === p && pad.heard > 0) return true;
-  await closePort(); return false;
+  if (pad.port === p) await closePort();
+  return false;
 }
 async function closePort() {
   const {port: p, writer, reader} = pad; pad.port = pad.writer = pad.reader = null; if (!p) return;
@@ -1278,6 +1294,7 @@ function touched([kind, a, b, c]) {
 /* What this page tells the board. S is everything on its buttons, sent when it changes and twice a second. L is the lights, 20 times a second. */
 function tell(soon) {
   const t = performance.now(); if (!pad.writer || pad.busy || pad.working || !soon && t - pad.at < 45) return;
+  if (t - pad.heard > 3000) return;   // never a word until the board has spoken: this could be the lights' cable, and other text there makes lights flicker
   const live = run && run.live && !run.stopAt, s = live ? run.s : null, n = lights(), a = now || {hue: P.hues[0], level: GLOW};
   const get = from => s && s.on || from === hand ? ['color', 'shape', 'lights'].map((k, i) => (s && s.on ? s.using(k, [isColor, isMove, isPick][i], from) : from[k]) || 0)
     .concat(s && s.on ? [BACK, EVERY, SLOWER].find(x => s.has(x, from)) || 0 : from.beat || 0, s && s.on ? s.has(HALF, from) ? HALF : 0 : from.half || 0, s && s.on ? s.has(FLIP, from) ? FLIP : 0 : from.flip || 0) : [0, 0, 0, 0, 0, 0];
@@ -1292,38 +1309,53 @@ function tell(soon) {
   pad.writer.write(new TextEncoder().encode(out)).catch(() => {}).finally(() => { pad.busy = false; });
 }
 function drawPad(m) {
+  if (m) pad.said = performance.now();   // leave an answer up long enough to read
   const there = pad.port && performance.now() - pad.heard < 3000;
   $('padBtn').textContent = there ? 'Touchscreen is connected' : 'Set up the touchscreen'; $('padGo').hidden = !!there;
-  $('padSay').textContent = m || (!pad.port ? 'Not connected.' : !there ? 'The cable is in, but the controller isn’t answering. If it isn’t on the board yet, install it below.' : pad.version < PAD_VERSION ? 'Connected. There’s a newer version for it: press Install below.'
+  $('padSay').textContent = m || (!pad.port ? known.pad ? 'Not connected. If the Elecrow is plugged in, press Connect and choose it. Chrome can ask again after its cable has been out.' : 'Not connected.'
+    : !there ? 'Listening for the controller…' : pad.version < PAD_VERSION ? 'Connected. There’s a newer version for it: press Install below.'
     : !pad.touch ? `Connected, but its screen isn’t feeling touches. Unplug it for ten seconds and plug it back in. If this stays, tell Claude: touch code ${pad.found & 7}.`
     : 'Connected and working. It reconnects by itself from now on.');
 }
-setInterval(() => { if (!$('pad').hidden && !pad.working) drawPad(); }, 1000);
+setInterval(async () => {
+  if (pad.working || pad.choosing || !navigator.serial) return;
+  if (pad.port && pad.heard > 0 && performance.now() - pad.heard > 10000) await closePort();   // it went quiet: start over
+  if (known.pad && !pad.port && !sorts && performance.now() - pad.looked > 10000) { pad.looked = performance.now(); sortPorts(); }
+  if (!$('pad').hidden && performance.now() - pad.said > 8000) drawPad();
+}, 1000);
 const closePad = () => { if (!pad.working) $('pad').hidden = true; };
 $('padBtn').onclick = () => { $('pad').hidden = false; drawPad(); };
 document.querySelectorAll('.closeP').forEach(b => b.onclick = closePad);
 async function choosePad() {
   if (!navigator.serial) { drawPad('This browser can’t reach the cable. Open this page in Chrome on the Mac.'); return null; }
-  if (pad.port) return pad.port;
+  if (pad.port && performance.now() - pad.heard < 3000) return pad.port;
+  await closePort();   // a silent cable may be the wrong one, so ask
   let p; try { p = await navigator.serial.requestPort(); } catch (e) { drawPad('No cable was chosen. The Elecrow is often called “USB Serial”.'); return null; }
-  if (p === port) { drawPad('That’s the lights’ cable. Choose the other one.'); return null; }
+  if (p === port) {
+    if (run) { drawPad('That’s the lights’ cable. Choose the other one.'); return null; }
+    port = null; try { writer.releaseLock(); } catch (e) {} writer = null; await p.close().catch(() => {}); lightLabel();   // the app may have taken the Elecrow for the lights
+  }
   remember('pad', p); return p;
 }
 $('padGo').onclick = async () => {
-  const p = await choosePad(); if (!p) return; if (pad.port) return drawPad();
-  drawPad('Listening for the controller…');
-  if (await openPad(p, 6000)) drawPad(); else { drawPad('Nothing answered. If the controller isn’t on the board yet, install it below.'); $('padNew').open = true; }
+  if (pad.choosing || pad.working) return;
+  pad.choosing = true; let p = null, good = false;
+  try { p = await choosePad(); if (p) { drawPad('Listening for the controller…'); good = pad.port === p || await openPad(p, 8000); } } finally { pad.choosing = false; }
+  if (good) { pad.said = -9999; drawPad(); }
+  else if (p) { drawPad('Nothing answered on that cable. If you have two cables in, try the other one. If the controller isn’t on the board yet, install it below.'); $('padNew').open = true; }
+  if (kinds.length && !port) sortPorts();
 };
 /* Saving, installing and putting back all take the cable for themselves, then connect again. */
 async function padJob(what, job) {
-  const p = await choosePad(); if (!p) return;
+  if (pad.choosing || pad.working) return;
+  pad.choosing = true; const p = await choosePad().finally(() => { pad.choosing = false; }); if (!p) return;
   pad.working = true; document.querySelectorAll('#pad button').forEach(b => b.disabled = true); let end;
   try {
     await closePort(); pad.working = true; drawPad(`${what}: getting the board ready…`);
     end = await job(await import('./elecrow/install.js'), p, x => drawPad(`${what}: ${Math.round(100 * x)}%. Leave the cable in.`));
   } catch (e) { end = `${what} didn’t finish. ${/[.]$/.test(e.message) ? e.message : 'Check the cable and try again.'}`; console.error(e); }
   pad.working = false; document.querySelectorAll('#pad button').forEach(b => b.disabled = false);
-  await openPad(p, 6000);
+  pad.choosing = true; await openPad(p, 8000).finally(() => { pad.choosing = false; });
   drawPad(end);
 }
 $('padSave').onclick = () => padJob('Saving a copy', async (m, p, step) => {
