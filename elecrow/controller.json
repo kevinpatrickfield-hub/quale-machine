@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "at": 0,
+   "file": "start.bin",
+   "md5": "7985821363eee329c8dea715be00091c"
+  },
+  {
+   "at": 32768,
+   "file": "map.bin",
+   "md5": "70007348574201233bc0cb17155e9d12"
+  },
+  {
+   "at": 57344,
+   "file": "choose.bin",
+   "md5": "e6327541e2dc394ca2c3b3280ac0f39f"
+  },
+  {
+   "at": 65536,
+   "file": "controller.bin",
+   "md5": "95c934d5e7ddb0004556ee06623bacd5"
+  }
+ ]
+}

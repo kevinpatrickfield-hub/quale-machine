@@ -37,9 +37,11 @@ h2{font-size:15px;font-weight:600;margin:0 0 10px}
 .bar .track{position:absolute;left:0;right:0;top:25px;height:8px;border-radius:4px}
 .dot{position:absolute;top:8px;width:42px;height:42px;margin-left:-21px;border-radius:50%;border:4px solid #000;cursor:grab;font-size:11px;font-weight:600;color:#000;display:grid;place-items:center;user-select:none}
 .foot{display:flex;gap:14px;align-items:center;margin-top:12px;flex-wrap:wrap}
-#note,#lights{position:fixed;inset:0;background:#000;display:grid;place-items:center;padding:28px;overflow:auto}
+#note,#lights,#pad{position:fixed;inset:0;background:#000;display:grid;place-items:center;padding:28px;overflow:auto}
 #note>div{max-width:620px}
-#lights>div{width:100%;max-width:620px}
+#lights>div,#pad>div{width:100%;max-width:620px}
+#pad li{margin:7px 0}
+#padSay{padding:12px 16px;border:1px solid var(--line);border-radius:12px;margin:14px 0}
 .answers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
 .answers .wide{grid-column:1/-1}
 #kinds{margin-top:18px}
@@ -135,6 +137,7 @@ summary{cursor:pointer}
     <button id="preview">Try it in 4 minutes</button>
     <button id="logicBtn">Follow Logic</button>
     <button id="lightBtn">Set up lights</button>
+    <button id="padBtn">Set up the touchscreen</button>
     <span class="quiet">Space bar stops everything, at any time.</span>
   </div>
   <p class="quiet" id="version" hidden></p>
@@ -198,7 +201,7 @@ summary{cursor:pointer}
     <p>Logic leads. Draw a MIDI loop, and each note in it is a setting for the lights. The setting lasts as long as the note. When no note is playing, the lights rest.</p>
     <div id="hear" role="status">Not listening yet. If Chrome asks to use MIDI, choose Allow.</div>
     <div class="keys" id="map"></div>
-    <p class="quiet">Play a color, a shape and which lights together, in any mix. A color by itself is a falling saw on every light. Everything pulses once a bar, on the 1, unless you also hold Every beat or On 2 and 4. Lights that take turns move with each pulse. The first note after a silence is the 1. Red always moves gently, even in Square and Punch, because flashing red is the riskiest. Click a color to change it.</p>
+    <p class="quiet">Play a color, a shape and which lights together, in any mix. A color by itself is a falling saw on every light. Everything pulses once a bar, on the 1, unless you also hold Every beat or On 2 and 4. Lights that take turns move with each pulse. The first note after a silence is the 1. Red always moves gently, even in Square, Punch and My wave, because flashing red is the riskiest. My wave rises, holds and falls once, and its sliders are below. Invert turns any wave upside down. Click a color to change it.</p>
     <div class="f"><label for="lPort">Listen to</label><select id="lPort"></select><span></span></div>
     <div class="f"><label for="lCount">Lights in the circle</label><input id="lCount" type="number" min="1" max="24" step="1"><span></span></div>
     <p class="quiet" id="countNote" style="margin:4px 0 8px"></p>
@@ -221,6 +224,25 @@ summary{cursor:pointer}
       </ol>
     </details>
     <div class="row" style="margin-top:22px"><button class="main" id="logicGo">Begin</button><button id="logicBack">Back</button></div>
+  </div>
+</div>
+
+<div id="pad" role="dialog" aria-modal="true" aria-labelledby="padH" hidden>
+  <div>
+    <h1 id="padH">The touchscreen</h1>
+    <p>The Elecrow changes the lights by touch while Logic keeps the beat. Your choices land on the next 1, and Back to Logic lets go of all of them.</p>
+    <div id="padSay" role="status"></div>
+    <div class="row"><button class="main" id="padGo">Connect the touchscreen</button><button class="closeP">Back</button></div>
+    <details id="padNew" style="margin-top:22px"><summary>Put the controller on the Elecrow</summary>
+      <p>This replaces the program on the board now. Save a copy of that one first, and you can always put it back.</p>
+      <ol>
+        <li>Plug the Elecrow into this Mac with its USB-C cable. Close anything else that is using it.</li>
+        <li>Press Save a copy, and choose the Elecrow. It is often called “USB Serial”. This takes about two minutes.</li>
+        <li>Press Install. This takes about a minute. The board restarts by itself.</li>
+      </ol>
+      <div class="row"><button id="padSave">Save a copy</button><button id="padPut">Install</button><button id="padBack">Put a saved copy back</button><input id="padFile" type="file" accept=".bin" hidden></div>
+      <p class="quiet">If it can’t reach the board, hold the BOOT button on the back, press and let go of RESET, let go of BOOT, and try again.</p>
+    </details>
   </div>
 </div>
 
@@ -398,33 +420,43 @@ class Session {
    Logic leads. Its MIDI clock gives the tempo, and the notes in a loop choose the light while they last.
    Notes are named the way Logic names them, where 60 is C3. */
 const COLOR_NOTES = [36, 38, 40, 41, 43, 45, 47];   // C1 to B1; the palette says which color each one is
-const PALETTES = {Rainbow: [285, 215, 178, 140, 48, 30, 8], Sunset: [300, 275, 245, 8, 30, 45, 62], Ocean: [285, 255, 228, 205, 185, 165, 140], Forest: [100, 125, 150, 178, 215, 54, 34], Neon: [300, 262, 205, 165, 115, 62, 32]};
+const two = (a, b) => [a, a, a, a, b, b, b];   // C1 to F1 are one color, G1 to B1 the other
+const PALETTES = {Rainbow: [285, 215, 178, 140, 48, 30, 8], Fire: [8, 17, 26, 34, 42, 50, 58], Ocean: [178, 190, 202, 214, 226, 238, 250], Forest: [85, 98, 111, 124, 137, 150, 165], Violet: [252, 260, 268, 276, 284, 292, 300],
+  'Blue and gold': two(215, 48), 'Teal and orange': two(178, 32), 'Pink and blue': two(300, 215)};
 const hueName = h => [[20, 'Red'], [42, 'Orange'], [60, 'Gold'], [80, 'Yellow'], [110, 'Lime'], [155, 'Green'], [170, 'Mint'], [195, 'Teal'], [210, 'Sky'], [232, 'Blue'], [252, 'Indigo'], [272, 'Violet'], [292, 'Purple'], [999, 'Magenta']].find(x => h < x[0])[1];
 const DRIFT = 42;
 /* The white keys are shapes, one cycle a bar, starting on the 1. The black keys change how a shape plays. */
-const MOVES = {48: ['Sine', 'sine'], 50: ['Saw, falling', 'pulse'], 52: ['Saw, rising', 'rise'], 53: ['Square', 'square'], 55: ['Punch', 'sharp'], 57: ['Breath', 'breath'], 59: ['Steady', 'steady'], 49: ['Follow the notes', 'follow']};
-const HALF = 51, SLOWER = 54, EVERY = 56, BACK = 58;   // BACK is the backbeat: beats 2 and 4
-const HARD = m => m === 'sharp' || m === 'square';   // edges this hard stay out of red: there, they play as softly as the rest
+const MOVES = {48: ['Sine', 'sine'], 50: ['Saw, falling', 'pulse'], 52: ['Saw, rising', 'rise'], 53: ['Square', 'square'], 55: ['Punch', 'sharp'], 57: ['Breath', 'breath'], 59: ['Steady', 'steady'], 72: ['My wave', 'own'], 49: ['Follow the notes', 'follow']};
+const HALF = 51, SLOWER = 54, EVERY = 56, BACK = 58, FLIP = 73;   // BACK is the backbeat: beats 2 and 4
+const HARD = m => m === 'sharp' || m === 'square' || m === 'own';   // edges this hard stay out of red: there, they play as softly as the rest
 /* Which lights play. The ones that take turns move on the 1 of each cycle, never faster than the pulse itself. */
 const PICKS = {60: ['All', 'all'], 62: ['Around, one by one', 'around'], 64: ['Random, one', 'random'], 65: ['First half', 'first'], 67: ['Second half', 'second'], 69: ['Halves take turns', 'halves'], 71: ['Pairs take turns', 'pairs'], 61: ['One light', 'one'], 63: ['Every other, in turns', 'other']};
+/* Lights picked by hand, any set of them: 1 for the first, 2 for the second, 4 for the third, added to SET. */
+const SET = 1000;
+const pickOf = k => k > SET ? '#' + (k - SET) : PICKS[k][1];
 /* Lights are numbered around the room, so a pair is two that face each other. */
 function chosen(pick, turn, n, lucky) {
+  if (pick[0] === '#') return Array.from({length: n}, (_, i) => +pick.slice(1) >> i & 1);
   const half = Math.ceil(n / 2), pairs = Math.max(1, Math.floor(n / 2));
   const is = {all: () => true, one: i => i === 0, around: i => i === turn % n, random: i => i === lucky, first: i => i < half, second: i => i >= half || n === 1,
     halves: i => n === 1 || (i < half) === (turn % 2 === 0), pairs: i => i % pairs === turn % pairs, other: i => n === 1 || i % 2 === turn % 2}[pick];
   return Array.from({length: n}, (_, i) => is(i) ? 1 : 0);
 }
-/* The two shapes that can be adjusted by hand. x is how far through the cycle, 0 to 1. */
+/* The shapes that can be adjusted by hand. My wave rises, holds and falls once, each a share of the cycle. x is how far through the cycle, 0 to 1. */
 const squareAt = (x, o) => { const k = o.square / 100, w = o.squareOn / 100, down = Math.min(0.25 * k, 0.97 - w); return ss(0, 0.12 * k + 1e-6, x) * (1 - ss(w, w + down + 1e-6, x)); };
 const punchAt = (x, on, len, o) => 1 - ss(on, Math.min(on + 0.07 + 0.5 * o.punch / 100 * len, 0.95 * len), x * len);
-const LOGIC = {hues: PALETTES.Rainbow, square: 40, squareOn: 50, punch: 0, port: '', count: 6, beats: 4, rest: 'dark', late: 0, bpm: 90};
+const ownAt = (x, o) => {
+  const k = 100 * Math.max(1, (o.up + o.hold + o.down) / 100), u = o.up / k, h = u + o.hold / k, d = h + o.down / k;
+  return x < u ? ss(0, u, x) : x <= h ? 1 : 1 - ss(h, d + 1e-6, x);
+};
+const LOGIC = {hues: PALETTES.Rainbow, square: 40, squareOn: 50, punch: 0, up: 20, hold: 10, down: 50, port: '', count: 6, beats: 4, rest: 'dark', late: 0, bpm: 90};
 function cleanLogic(o) {
   o = o && typeof o === 'object' ? o : {};
   return {hues: PALETTES.Rainbow.map((h, i) => clamp(num(Array.isArray(o.hues) ? o.hues[i] : undefined, h), HUE_MIN, HUE_MAX)), port: typeof o.port === 'string' ? o.port : '', count: clamp(Math.round(num(o.count, 6)), 1, 24), beats: clamp(Math.round(num(o.beats, 4)), 2, 12), rest: o.rest === 'glow' ? 'glow' : 'dark', screen: o.screen === 'fill' ? 'fill' : 'circle',
-    late: clamp(num(o.late, 0), -200, 200), square: clamp(num(o.square, 40), 0, 100), squareOn: clamp(num(o.squareOn, 50), 15, 80), punch: clamp(num(o.punch, 0), 0, 100), bpm: clamp(num(o.bpm, 90), 30, 220)};
+    late: clamp(num(o.late, 0), -200, 200), square: clamp(num(o.square, 40), 0, 100), squareOn: clamp(num(o.squareOn, 50), 15, 80), punch: clamp(num(o.punch, 0), 0, 100), up: clamp(num(o.up, 20), 0, 90), hold: clamp(num(o.hold, 10), 3, 90), down: clamp(num(o.down, 50), 3, 97), bpm: clamp(num(o.bpm, 90), 30, 220)};
 }
 const isColor = n => COLOR_NOTES.includes(n) || n === DRIFT, isMove = n => n in MOVES, isPick = n => n in PICKS;
-const groupOf = n => isColor(n) ? 'color' : isMove(n) ? 'shape' : isPick(n) ? 'lights' : n === HALF || n === SLOWER || n === EVERY || n === BACK ? 'change' : null;
+const groupOf = n => isColor(n) ? 'color' : isMove(n) ? 'shape' : isPick(n) ? 'lights' : n === HALF || n === SLOWER || n === EVERY || n === BACK || n === FLIP ? 'change' : null;
 const noteName = n => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][n % 12] + (Math.floor(n / 12) - 2);
 /* The tempo and the beat, from 24 ticks a beat. A straight line through the last beat's ticks smooths out the wobble. */
 class Clock {
@@ -448,9 +480,13 @@ class Clock {
 }
 const CHORD = 0.012;   // each pulse waits this long, so every note of a chord has arrived before the light moves
 const HOLD = 0.1;   // a loop that repeats lets go and presses again; this bridges the gap
+/* What the touchscreen can choose, and the choices each one has. 0 means none of the notes. */
+const HAND = {color: n => isColor(n), shape: n => isMove(n), lights: n => isPick(n) || (n > SET && n < SET + 2 ** 24), beat: n => [0, BACK, EVERY, SLOWER].includes(n), half: n => n === 0 || n === HALF, flip: n => n === 0 || n === FLIP};
+const KIND = {[BACK]: 'beat', [EVERY]: 'beat', [SLOWER]: 'beat', [HALF]: 'half', [FLIP]: 'flip'};
 class Show {
   constructor(set, preset, opt = {}) {
     this.o = cleanLogic(set); this.dark = clean(preset).dark / 100; this.steady = !!opt.steady;
+    this.next = opt.hand || {}; this.hand = {...this.next}; this.count4 = null;   // choices made by touch: the ones waiting, and the ones that are on
     this.clock = new Clock(this.o.bpm); this.notes = new Map(); this.order = 0; this.queue = [];
     this.t = null; this.zero = 0; this.now = -1e9; this.pulse = null; this.D = 1; this.on = false; this.stopping = Infinity; this.ticking = false;
     const rest = this.o.rest === 'glow' || this.steady ? GLOW : 0;
@@ -458,6 +494,16 @@ class Show {
     this.level = rest; this.black = 9;
     const n = this.o.count; this.target = Array(n).fill(1); this.m = Array(n).fill(1); this.each = this.m.map(() => new Guard(rest)); this.levels = Array(n).fill(rest);
     this.room = {down: false, top: rest * rest, low: 0, fell: -9, last: -9}; this.fade = 0.2; this.gap = 1.5; this.eased = -9; this.pick = 'all'; this.turn = 0; this.lucky = 0; this.due = false; this.moved = -9; this.cycle = null; this.swap = -9; this.bars = 1; this.drift = 1; this.text = 'Waiting for Logic';
+  }
+  /* What is playing: the choice made by touch, or else Logic's latest note. */
+  using(kind, f, from = this.hand) { return from[kind] === undefined ? this.latest(f) : from[kind]; }
+  has(n, from = this.hand) { const k = KIND[n]; return from[k] === undefined ? this.notes.has(n) : from[k] === n; }
+  /* Choices made by touch wait for the next 1, so they land with the music. With nothing playing they land at once. */
+  land(t) {
+    const n = this.on ? Math.floor((this.clock.at(t) - this.zero) / this.o.beats + 1e-3) : null;
+    if (n !== null && n === this.count4) return;
+    this.count4 = n; this.hand = {...this.next};
+    if (this.next.hues) { this.o.hues = this.next.hues; delete this.next.hues; }
   }
   /* A MIDI message, at a time in seconds. */
   midi(d, t) {
@@ -505,7 +551,8 @@ class Show {
     if (t >= this.stopping) { this.stopping = Infinity; this.release(t); }
     for (const [n, v] of this.notes) if (v.end <= t) this.notes.delete(n);
     if (!this.notes.size) this.on = this.fresh = false;
-    const color = this.latest(isColor), m = this.latest(isMove), move = this.steady ? 'steady' : m === null ? 'pulse' : MOVES[m][1];
+    this.land(t);
+    const color = this.using('color', isColor), m = this.using('shape', isMove), move = this.steady ? 'steady' : m === null ? 'pulse' : MOVES[m][1];
     this.move = move;     if (color === DRIFT) {   // back and forth through the palette, staying out of red
       const lo = Math.max(SHARP_RED, Math.min(...this.o.hues)), hi = Math.max(lo + 30, ...this.o.hues), g = this.goal + this.drift * 4 * dt;
       if (g > hi) this.drift = -1; else if (g < lo) this.drift = 1;
@@ -517,13 +564,13 @@ class Show {
     // the shape of the light
     const now = this.clock.at(t - CHORD - Math.min(0, this.o.late) / 1000);
     if (now > this.now || this.now - now > 0.5) this.now = now;   // a wobble in the clock never runs the light backward
-    const every = move === 'breath' || this.steady ? 0 : this.notes.has(BACK) ? 2 : this.notes.has(EVERY) ? 1 : 0,   // beats between quick pulses, or 0 for once a bar
+    const every = move === 'breath' || this.steady ? 0 : this.has(BACK) ? 2 : this.has(EVERY) ? 1 : 0,   // beats between quick pulses, or 0 for once a bar
       beat = this.now - this.zero - (every === 2 ? 1 : 0), bar = every || this.o.beats, sec = bar * 60 / this.clock.bpm;   // one cycle: a bar, two beats from the 2, or a beat
     if (every && this.on) this.eased = t;   // the pulse that follows the last quick one may still come and go on time
     this.gap = !(every || t - this.eased < 0.6) ? 1.5 : move === 'follow' ? 0.4 : 0.34;
     let want = this.rest, most = 2, x = 0, into = 9;
     if (this.on) {
-      const least = move === 'breath' ? 5 : every ? 0.4 : 1.6, slow = this.notes.has(SLOWER) ? 2 : 1;
+      const least = move === 'breath' ? 5 : every ? 0.4 : 1.6, slow = this.has(SLOWER) ? 2 : 1;
       let bars = Math.max(1, this.bars / this.slow || 1); this.slow = slow;
       if (move !== this.was || every !== this.quick) bars = 1;
       this.quick = every;
@@ -534,17 +581,18 @@ class Show {
       if (cycle !== this.cycle) { if (move !== 'follow' && cycle > 0) this.due = true; this.cycle = cycle; }
       const pulse = `${move} ${hard} ${Math.floor(beat / len)} ${goal}`;     // how deep each pulse goes is settled as it starts
       if (pulse !== this.pulse) { this.pulse = pulse; this.D = (hard ? 1 : depthFor(Math.min(this.clock.bpm, MAX_BPM), goal)) * this.dark; }
-      const D = this.D;
-      if (move === 'pulse') { want = 1 - D * (1 - (x < 0.92 ? 0.5 + 0.5 * Math.cos(Math.PI * x / 0.92) : 0)); most = 1 / clamp(0.12 * long, every ? 0.05 : 0.17, 0.3); }
-      else if (move === 'sine') { want = 1 - D * (1 - swell(x, 0.5)); most = 14; }
-      else if (move === 'rise') { want = 1 - D * (1 - x); most = every ? 14 : 6; }
-      else if (move === 'square') { want = 1 - D * (1 - squareAt(x, this.o)); most = 40; }
-      else if (move === 'sharp') { const on = Math.min(0.16, every ? 0.25 * long : 0.1 * sec); want = 1 - D * (1 - punchAt(x, on, long, this.o)); most = 40; }
-      else if (move === 'breath') { want = 1 - D * (1 - swell((x + 0.58) % 1, 0.42)); most = 2; }
+      const D = this.D, up = v => this.has(FLIP) ? 1 - v : v;   // how high the wave is, or the same wave upside down
+      if (move === 'pulse') { want = 1 - D * (1 - up(x < 0.92 ? 0.5 + 0.5 * Math.cos(Math.PI * x / 0.92) : 0)); most = 1 / clamp(0.12 * long, every ? 0.05 : 0.17, 0.3); }
+      else if (move === 'sine') { want = 1 - D * (1 - up(swell(x, 0.5))); most = 14; }
+      else if (move === 'rise') { want = 1 - D * (1 - up(x)); most = every ? 14 : 6; }
+      else if (move === 'square') { want = 1 - D * (1 - up(squareAt(x, this.o))); most = 40; }
+      else if (move === 'own') { want = 1 - D * (1 - up(ownAt(x, this.o))); most = 40; }
+      else if (move === 'sharp') { const on = Math.min(0.16, every ? 0.25 * long : 0.1 * sec); want = 1 - D * (1 - up(punchAt(x, on, long, this.o))); most = 40; }
+      else if (move === 'breath') { want = 1 - D * (1 - up(swell((x + 0.58) % 1, 0.42))); most = 2; }
       else if (move === 'steady') { want = this.steady ? 0.6 : 0.8; most = this.steady ? 0.5 : every ? 14 : 3; }
       else { want = color === null ? this.rest : 1; most = color === null ? 1.5 : 6; }
       if (red) most = Math.min(most, 6);
-      if (this.notes.has(HALF) && !this.steady) want *= 0.5;
+      if (this.has(HALF) && !this.steady) want *= 0.5;
       if (beat < 0) want = this.level;
       this.fade = clamp((long - this.gap) * 0.7, 0.06, 0.2);
     }
@@ -567,7 +615,7 @@ class Show {
   /* Which lights carry the level. The room's limit is one: a move to other lights counts as a pulse, so moves
      come with the pulse or 1.5 seconds after the last, and fade across with the room's total light held even. */
   choose(dt, into, dark) {
-    const t = this.t, gap = this.gap, k = this.steady ? null : this.latest(isPick), pick = k === null ? 'all' : PICKS[k][1];
+    const t = this.t, gap = this.gap, k = this.steady ? null : this.using('lights', isPick), pick = k === null ? 'all' : pickOf(k);
     if (this.on && (this.due || pick !== this.pick)) {
       const soon = Math.min(0.15, gap * 0.35), onOne = into < soon, since = t - this.moved;
       if (dark || (onOne && (since >= gap || since < soon)) || (since >= gap && (this.guard.falling || t - this.guard.fell >= gap))) {
@@ -596,7 +644,7 @@ class Show {
     if (R.down) {
       if (now < R.low - 1e-6) {
         if (t - R.last > 0.03) R.stage = {t, from: R.low};   // it had paused on the way down: a real further drop counts from here
-        if (R.stage && now < R.stage.from - 0.015) { R.fell = R.stage.t; R.from = R.stage.from; R.stage = null; }
+        if (R.stage && now < R.stage.from - 0.015) { R.fell = t; R.from = R.stage.from; R.stage = null; }
         if (now > R.from - 0.03) R.fell = t;   // a slow start doesn’t count until it shows
         R.last = t; R.low = now;
       }
@@ -604,9 +652,9 @@ class Show {
     } else R.top = Math.max(R.top, now);
   }
   out() {
-    const c = this.latest(isColor);
+    const c = this.using('color', isColor);
     this.text = !this.on ? (this.ticking ? 'Hearing Logic, waiting for a note' : 'Waiting for Logic')
-      : `${c === DRIFT ? 'Drifting' : c === null ? 'Same color' : hueName(this.goal)}, ${{sine: 'sine', pulse: 'falling saw', rise: 'rising saw', square: 'square', sharp: 'punch', breath: 'breath', steady: 'steady', follow: 'following the notes'}[this.move]}${this.pick && this.pick !== 'all' ? ', ' + Object.values(PICKS).find(p => p[1] === this.pick)[0].toLowerCase() : ''}${this.quick === 2 ? ', on 2 and 4' : this.gap < 1.5 ? ', every beat' : ''}`;
+      : `${c === DRIFT ? 'Drifting' : c === null ? 'Same color' : hueName(this.goal)}, ${{sine: 'sine', pulse: 'falling saw', rise: 'rising saw', square: 'square', sharp: 'punch', own: 'my wave', breath: 'breath', steady: 'steady', follow: 'following the notes'}[this.move]}${this.has(FLIP) ? ', inverted' : ''}${this.pick && this.pick !== 'all' ? ', ' + (this.pick[0] === '#' ? 'chosen lights' : Object.values(PICKS).find(p => p[1] === this.pick)[0].toLowerCase()) : ''}${this.quick === 2 ? ', on 2 and 4' : this.gap < 1.5 ? ', every beat' : ''}`;
     return {level: this.level, levels: this.levels, hue: this.hue, T: this.clock.bpm, text: this.text, on: this.on};
   }
 }
@@ -779,9 +827,11 @@ function lamps(hue, room, levels) {   // levels: one for each light, when each h
     });
   }
 }
-const glow = () => lamps(P.hues[0], GLOW);
+let now = null;   // what the lights show, for the touchscreen
+const glow = () => { now = null; lamps(P.hues[0], GLOW); };
 /* Following Logic, the screen stays black and only the circle shows the lights, unless the color is set to fill it. */
 function light(hue, level, levels) {
+  now = {hue, level, levels};
   $('play').style.background = !levels ? rgb(hue, level) : G.screen === 'fill' ? rgb(hue, Math.sqrt(levels.reduce((a, v) => a + v * v, 0) / levels.length)) : '#000';
   if (levels) [...$('ring').children].forEach((d, i) => d.style.background = rgb(hue, levels[i]));
   if (!learn && !walk) lamps(hue, level, levels);
@@ -816,7 +866,7 @@ function lightLabel() { $('lightBtn').textContent = !kinds.length ? 'Set up ligh
 async function plug() {
   if (port) return true;
   if (!navigator.serial) { $('lightErr').textContent = 'This browser can’t reach the cable. Open this page in Chrome on the Mac.'; return false; }
-  let p; try { p = await navigator.serial.requestPort(); } catch (e) { $('lightErr').textContent = 'No cable was chosen. It usually has “usbserial” or “USB” in its name.'; return false; }
+  let p; try { p = await navigator.serial.requestPort(); if (pad.port === p) { $('lightErr').textContent = 'That is the touchscreen. Choose the other one.'; return false; } remember('lights', p); } catch (e) { $('lightErr').textContent = 'No cable was chosen. It usually has “usbserial” or “USB” in its name.'; return false; }
   try { await open(p); return true; } catch (e) { $('lightErr').textContent = 'The cable wouldn’t open. Close anything else that uses it, unplug it, and plug it back in.'; return false; }
 }
 const page = id => { for (const x of ['L1', 'L2', 'L3']) $(x).hidden = x !== id; };
@@ -925,18 +975,18 @@ $('forget').onclick = () => { kinds.splice(cur, 1); saveKinds(); lightLabel(); k
 document.querySelectorAll('.closeL').forEach(b => b.onclick = closeLights);
 if (navigator.serial) {
   navigator.serial.addEventListener('disconnect', e => { if (e.target === port || e.port === port) lost(); });
-  const again = async () => { if (port || !kinds.length) return; const [p] = await navigator.serial.getPorts(); if (p && !port) await open(p).catch(() => {}); };
-  navigator.serial.addEventListener('connect', again); again();
+  navigator.serial.addEventListener('connect', sortPorts); setTimeout(sortPorts);
 }
 lightLabel();
 
 /* ---------- following Logic ---------- */
 const GKEY = 'quale-machine-logic-1';
+const hand = {};   // what the touchscreen has chosen, waiting or on
 let got = {}, G = cleanLogic(null), midi = null, monitor = null, live = false, lastNote = null;
 try { G = cleanLogic(JSON.parse(localStorage.getItem(GKEY))); } catch (e) {}
 const saveG = () => { G = cleanLogic(G); try { localStorage.setItem(GKEY, JSON.stringify(G)); } catch (e) {} };
 /* The note map, on the setup page and while playing. While playing, a press holds that note, as a backup for Logic. */
-const WAVES = Object.fromEntries(Object.entries({sine: 'M1 2C10 2 13 14 23 14S36 2 45 2', pulse: 'M1 14V2L44 14V2', rise: 'M1 14L44 2V14', square: 'M1 14V2H23V14H45', sharp: 'M1 14V2H6V14H45', breath: 'M1 14C12 14 12 2 23 2S34 14 45 14', steady: 'M1 5H45'})
+const WAVES = Object.fromEntries(Object.entries({sine: 'M1 2C10 2 13 14 23 14S36 2 45 2', pulse: 'M1 14V2L44 14V2', rise: 'M1 14L44 2V14', square: 'M1 14V2H23V14H45', sharp: 'M1 14V2H6V14H45', breath: 'M1 14C12 14 12 2 23 2S34 14 45 14', own: 'M1 14C6 14 6 2 11 2H18C28 2 28 14 38 14H45', steady: 'M1 5H45'})
   .map(([k, d]) => [k, `<svg viewBox="0 0 46 16" width="46" height="16" style="display:block;margin-top:5px" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="${d}"/></svg>`]));
 function keymap(el, press) {
   const make = (n, name, h) => {
@@ -948,7 +998,7 @@ function keymap(el, press) {
   const row = list => { const d = document.createElement('div'); d.append(...list); return d; };
   el.replaceChildren(row([...COLOR_NOTES.map((n, i) => make(n, hueName(G.hues[i]), G.hues[i])), make(DRIFT, 'Slow drift')]),
     row(Object.entries(MOVES).filter(([, m]) => m[1] !== 'follow').map(([n, [name, m]]) => { const b = make(+n, name); b.insertAdjacentHTML('beforeend', WAVES[m]); return b; })),
-    row([make(49, MOVES[49][0]), make(HALF, 'Half as bright'), make(SLOWER, 'Half as often'), make(EVERY, 'Every beat'), make(BACK, 'On 2 and 4')]),
+    row([make(49, MOVES[49][0]), make(HALF, 'Half as bright'), make(SLOWER, 'Half as often'), make(EVERY, 'Every beat'), make(BACK, 'On 2 and 4'), make(FLIP, 'Invert')]),
     row(Object.entries(PICKS).sort((a, b) => /60|62|64|65|67|69|71/.test(b[0]) - /60|62|64|65|67|69|71/.test(a[0]) || a[0] - b[0]).map(([n, [name]]) => make(+n, name))));
 }
 const lit = (el, on) => el.querySelectorAll('[data-n]').forEach(b => b.classList.toggle('on', on(+b.dataset.n)));
@@ -961,7 +1011,7 @@ function drawKeys() {
   const name = Object.keys(PALETTES).find(k => PALETTES[k].join() === G.hues.join()) || '';
   document.querySelectorAll('.palette').forEach(el => { el.replaceChildren(...Object.keys(PALETTES).map(k => new Option(k, k)), ...(name ? [] : [new Option('My own', '')])); el.value = name; });
 }
-const setHues = h => { G.hues = h; saveG(); if (run && run.live) run.s.o.hues = G.hues; drawKeys(); };
+const setHues = (h, later) => { G.hues = h; saveG(); delete hand.hues; if (run && run.live && !later) run.s.o.hues = G.hues; drawKeys(); };
 $('lHue').style.background = `linear-gradient(90deg,${Array.from({length: 25}, (_, i) => rgb(mix(HUE_MIN, HUE_MAX, i / 24))).join(',')})`;
 $('lHue').oninput = e => setHues(G.hues.map((h, i) => i === picked ? +e.target.value : h));
 function hear(d, ms) {
@@ -1017,11 +1067,11 @@ function drawG() {
   $('countNote').textContent = kinds.length > 1 ? 'From the light setup, in the order you added them.' : kinds.length ? 'Shown on the screen only for now. Your lights share one address, so they all play together until each has its own. That’s in the light setup.' : 'Shown on the screen until you set up lights.';
   $('lBeats').value = G.beats; $('lRest').value = G.rest; $('lScreen').value = G.screen; $('lLate').value = G.late; $('lLateO').value = G.late ? `${Math.abs(G.late)} ms ${G.late < 0 ? 'early' : 'late'}` : 'together'; $('lBpm').value = G.bpm; }
 /* The square and the punch, adjusted by hand, before or while they play. */
-const SHAPERS = {square: ['Square fade', 0, 100], squareOn: ['Square length', 15, 80], punch: ['Punch fade', 0, 100]};
+const SHAPERS = {up: ['My wave, rise', 0, 90], hold: ['My wave, hold', 3, 90], down: ['My wave, fall', 3, 97], square: ['Square fade', 0, 100], squareOn: ['Square length', 15, 80], punch: ['Punch fade', 0, 100]};
 const drawing = f => `<svg viewBox="0 0 90 30" width="78" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M${Array.from({length: 87}, (_, i) => `${i + 2} ${(27 - 24 * f((i % 86) / 86)).toFixed(1)}`).join('L')}"/></svg>`;
 function drawShapes() {
   document.querySelectorAll('.shapes').forEach(el => {
-    el.querySelector('p').innerHTML = 'Square ' + drawing(x => squareAt(x, G)) + 'Punch ' + drawing(x => punchAt(x, 0.16, 2, G));
+    el.querySelector('p').innerHTML = 'Square ' + drawing(x => squareAt(x, G)) + 'Punch ' + drawing(x => punchAt(x, 0.16, 2, G)) + 'Mine ' + drawing(x => ownAt(x, G));
     for (const k in SHAPERS) { const i = el.querySelector(`[data-k=${k}]`); i.value = G[k]; i.nextElementSibling.value = G[k] + '%'; }
   });
 }
@@ -1057,16 +1107,16 @@ async function start(steady) {
   busy(); tick(); requestAnimationFrame(frame);
 }
 async function startLive(steady) {
-  const s = new Show({...G, count: lights()}, P, {steady});
+  const s = new Show({...G, count: lights()}, P, {steady, hand});
   $('ring').replaceChildren(...s.levels.map((_, i) => { const d = document.createElement('i'), a = i / s.levels.length * 2 * Math.PI; d.style.left = 50 + 44 * Math.sin(a) + '%'; d.style.top = 50 - 44 * Math.cos(a) + '%'; d.textContent = i + 1; return d; }));
-  run = {s, live: true, shown: s.out(), stopAt: 0, heardPort: false};
+  run = {s, steady, live: true, shown: s.out(), stopAt: 0, heardPort: false};
   $('setup').hidden = true; $('play').hidden = false; $('msg').hidden = true;
   $('stop').innerHTML = 'Stop<small>space bar</small>';
   ports(); if (!run.heardPort) say('Nothing is coming from Logic yet. You can still press the notes below.');
   busy(); tick(); requestAnimationFrame(frame);
   try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
-function tick() { learning(); walking(); if (run) { if (!run.stopAt && !run.live) ahead(); follow(); } send(); }
+function tick() { learning(); walking(); if (run) { if (!run.stopAt && !run.live) ahead(); follow(); } send(); tell(); }
 function ahead() {
   const now = ctx.currentTime - run.t0;
   if (now > run.s.t + 1) { run.t0 += now - run.s.t; }           // the Mac slept: carry on, don't race to catch up
@@ -1093,7 +1143,7 @@ function frame() {
   if (!run) return;
   follow();
   if (run.live && !run.stopAt) {
-    $('bpm').textContent = Math.round(run.shown.T); $('where').textContent = run.shown.text; lit($('keys'), n => run.s.notes.has(n));
+    $('bpm').textContent = Math.round(run.shown.T); $('where').textContent = run.shown.text; lit($('keys'), n => KIND[n] ? run.s.has(n) : n === run.s.using('color', isColor) || n === run.s.using('shape', isMove) || n === run.s.using('lights', isPick));
   } else if (!run.stopAt) {
     const a = run.shown; run.place(a);
     $('bpm').textContent = a.i === 0 || a.i === 5 ? '–' : Math.round(a.T);
@@ -1107,13 +1157,13 @@ function frame() {
 function stop() {
   if (!run) return;
   if (run.stopAt) return;
-  run.stopAt = performance.now();
+  run.stopAt = performance.now(); for (const k in hand) if (k !== 'hues') delete hand[k];
   if (!run.live) out.gain.cancelScheduledValues(ctx.currentTime).setTargetAtTime(0, ctx.currentTime, 0.06);
   $('msg').replaceChildren('Stopped. The light is easing to a steady glow. ', Object.assign(document.createElement('button'), {textContent: 'Back to setup', onclick: leave}));
   $('msg').hidden = false; $('panel').hidden = true; $('play').classList.remove('idle'); clearTimeout(idleT);
 }
 function leave() {
-  run = null; $('panel').hidden = false; $('play').hidden = true; $('setup').hidden = false;
+  run = null; now = null; $('panel').hidden = false; $('play').hidden = true; $('setup').hidden = false;
   if (wake) { wake.release().catch(() => {}); wake = null; }
   if (document.fullscreenElement) document.exitFullscreen();
 }
@@ -1129,7 +1179,7 @@ $('stop').onclick = stop; $('stay').onclick = toggleStay; $('goon').onclick = go
 $('slower').onclick = () => run.s.nudge(-2); $('faster').onclick = () => run.s.nudge(2);
 const PULSE = $('pulseNote').innerHTML, SHARP = $('sharpNote').innerHTML;
 const ask = (p, l = false) => { preview = p; live = l; $('sharpNote').hidden = !P.sharp && !l;
-  $('sharpNote').innerHTML = l ? '<b>A loop that uses Square or Punch goes from dark to full on the 1, at most once every 1.5 seconds. With Every beat or On 2 and 4, any shape pulses more often, up to 2.5 times a second.</b> That’s close to the usual limit, 3 in any second, which was written for screens. It isn’t proof that strong lights in a dark room are safe.' : SHARP;
+  $('sharpNote').innerHTML = l ? '<b>A loop that uses Square, Punch or My wave goes from dark to full on the 1, at most once every 1.5 seconds. With Every beat or On 2 and 4, any shape pulses more often, up to 2.5 times a second.</b> That’s close to the usual limit, 3 in any second, which was written for screens. It isn’t proof that strong lights in a dark room are safe.' : SHARP;
   $('pulseNote').innerHTML = l ? PULSE.replace('on the first beat of every four', 'with your loops') : PULSE; $('note').hidden = false; $('goBack').focus(); };
 $('begin').onclick = () => ask(false); $('preview').onclick = () => ask(true);
 $('goPulse').onclick = () => start(false); $('goSteady').onclick = () => start(true); $('goBack').onclick = () => { $('note').hidden = true; $('begin').focus(); };
@@ -1138,7 +1188,7 @@ document.addEventListener('visibilitychange', async () => { if (run && !document
 window.addEventListener('keydown', e => {
   if (!run) {
     if (learn && e.code === 'Space') { e.preventDefault(); if (!e.repeat) answer('other'); }
-    else if (e.key === 'Escape') { $('note').hidden = true; closeLogic(); if (!$('lights').hidden) closeLights(); }
+    else if (e.key === 'Escape') { $('note').hidden = true; closeLogic(); closePad(); if (!$('lights').hidden) closeLights(); }
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1157,6 +1207,135 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { if ((run || learn) && e.code === 'Space') e.preventDefault(); }, true);
 window.addEventListener('beforeunload', e => { if (run && !run.stopAt && !run.shown.done) e.preventDefault(); });
 draw();
+
+/* ---------- the touchscreen ---------- */
+/* An Elecrow board on a USB cable. It sends what was touched, and draws only what this page tells it, so the
+   two can't disagree. Each message is one line that ends in * and a check value. */
+const PKEY = 'quale-machine-ports-1', PAD_VERSION = 1;
+const pad = {port: null, writer: null, reader: null, heard: -9, version: 0, touch: true, last: '', at: 0, frame: 0, busy: false, working: false};
+let known = {}; try { known = JSON.parse(localStorage.getItem(PKEY)) || {}; } catch (e) {}
+const idOf = p => { const i = p.getInfo ? p.getInfo() : {}; return `${i.usbVendorId}:${i.usbProductId}`; };
+function remember(what, p) { known[what] = idOf(p); try { localStorage.setItem(PKEY, JSON.stringify(known)); } catch (e) {} }
+const sum = s => [...s].reduce((a, c) => a ^ c.charCodeAt(0), 0).toString(16).padStart(2, '0');
+/* The lights and the board can use the same kind of USB chip, so when it isn't clear which is which, listen: only the board speaks. */
+let sorting = null;
+function sortPorts() { return sorting = (sorting || Promise.resolve()).then(sortOnce).catch(() => {}); }
+async function sortOnce() {
+  if (pad.working) return;
+  for (const p of await navigator.serial.getPorts()) {
+    if (p === port || p === pad.port) continue;
+    const id = idOf(p), lights = kinds.length && !port && (!known.lights || id === known.lights);
+    if (id === known.pad && !pad.port && await openPad(p, lights ? 5000 : 0)) continue;
+    if (lights && !port) await open(p).catch(() => {});
+  }
+}
+/* wait: how long to listen before deciding that this isn't the board. 0 means it is known to be. */
+async function openPad(p, wait) {
+  try { await p.open({baudRate: 115200, bufferSize: 4096}); } catch (e) { return false; }
+  try { await p.setSignals({dataTerminalReady: false, requestToSend: false}); } catch (e) {}
+  Object.assign(pad, {port: p, writer: p.writable.getWriter(), reader: p.readable.getReader(), heard: -9, last: '', busy: false});
+  listenPad(p, pad.reader); drawPad();
+  if (!wait) return true;
+  for (const t = performance.now(); performance.now() - t < wait;) { if (pad.heard > 0 || pad.port !== p) break; await new Promise(r => setTimeout(r, 50)); }
+  if (pad.port === p && pad.heard > 0) return true;
+  await closePort(); return false;
+}
+async function closePort() {
+  const {port: p, writer, reader} = pad; pad.port = pad.writer = pad.reader = null; if (!p) return;
+  try { await reader.cancel(); } catch (e) {} try { reader.releaseLock(); } catch (e) {} try { writer.releaseLock(); } catch (e) {}
+  await p.close().catch(() => {}); drawPad();
+}
+async function listenPad(p, reader) {
+  const text = new TextDecoder(); let rest = '';
+  try {
+    for (;;) {
+      const {value, done} = await reader.read(); if (done) break;
+      const lines = (rest + text.decode(value, {stream: true})).split('\n'); rest = lines.pop().slice(-200);
+      for (const l of lines) { const m = /^(.*)\*([0-9a-f]{2})\s*$/.exec(l); if (m && sum(m[1]) === m[2]) touched(m[1].split(',')); }
+    }
+  } catch (e) {}
+  if (pad.port === p) { await closePort(); if (run && !run.stopAt) say('The touchscreen has lost its cable. The lights carry on as they are. The space bar still stops them.'); }
+}
+/* What the board says: H is hello, once a second. T is a touch. */
+function touched([kind, a, b]) {
+  if (kind === 'H') {
+    const first = performance.now() - pad.heard > 3000; pad.heard = performance.now(); pad.version = +a; pad.touch = b !== '0';
+    if (first) { pad.last = ''; drawPad(); if (run && !run.stopAt && /touchscreen/.test($('msg').textContent)) $('msg').hidden = true; }
+    return;
+  }
+  const v = Math.round(+b); if (kind !== 'T' || !Number.isFinite(v)) return;
+  if (a === 'stop') { stop(); return; }
+  if (a === 'start') { if (run && run.live && run.stopAt) { const {steady} = run; leave(); startLive(steady); } return; }
+  if (run && !run.live) return;   // his own session leads itself
+  if (HAND[a] && HAND[a](v)) hand[a] = v;
+  else if (a === 'lamp' && v >= 0 && v < lights()) { const m = (hand.lights > SET ? hand.lights - SET : 0) ^ 1 << v; hand.lights = m ? SET + m : 60; }
+  else if (a === 'back') { for (const k in HAND) delete hand[k]; }
+  else if (a === 'palette' && Object.values(PALETTES)[v]) { const h = [...Object.values(PALETTES)[v]]; setHues(h, true); if (run) hand.hues = h; }
+  else if (['up', 'hold', 'down'].includes(a)) { G[a] = v; saveG(); if (run) run.s.o[a] = G[a]; drawShapes(); }
+  else if (a === 'count' && (!run || run.stopAt) && kinds.length < 2) { G.count = v; saveG(); drawG(); }
+  tell(true);
+}
+/* What this page tells the board. S is everything on its buttons, sent when it changes and twice a second. L is the lights, 20 times a second. */
+function tell(soon) {
+  const t = performance.now(); if (!pad.writer || pad.busy || pad.working || !soon && t - pad.at < 45) return;
+  const live = run && run.live && !run.stopAt, s = live ? run.s : null, n = lights(), a = now || {hue: P.hues[0], level: GLOW};
+  const get = from => s && s.on || from === hand ? ['color', 'shape', 'lights'].map((k, i) => (s && s.on ? s.using(k, [isColor, isMove, isPick][i], from) : from[k]) || 0)
+    .concat(s && s.on ? [BACK, EVERY, SLOWER].find(x => s.has(x, from)) || 0 : from.beat || 0, s && s.on ? s.has(HALF, from) ? HALF : 0 : from.half || 0, s && s.on ? s.has(FLIP, from) ? FLIP : 0 : from.flip || 0) : [0, 0, 0, 0, 0, 0];
+  const mine = Object.keys(HAND).reduce((m, k, i) => m | (hand[k] !== undefined) << i, 0), pal = Object.values(PALETTES).findIndex(p => p.join() === G.hues.join());
+  const phase = !run ? 0 : !run.live ? 3 : run.stopAt ? 2 : run.steady ? 4 : 1, bpm = live && s.ticking ? s.clock.bpm : 0;
+  const state = ['S', phase, s && s.on ? 1 : 0, n, kinds.length > 1 ? 1 : 0, Math.round(bpm), pal, ...G.hues.map(Math.round), ...get(hand), ...get(s ? s.hand : {}), mine, G.up, G.hold, G.down].map(x => typeof x === 'number' ? Math.round(x) : x).join();
+  let out = '';
+  if (state !== pad.last || t - pad.frame > 500) { out += `${state}*${sum(state)}\n`; pad.last = state; pad.frame = t; }
+  const beat = s && s.on ? ((Math.floor(s.clock.at(t / 1000) - s.zero) % s.o.beats) + s.o.beats) % s.o.beats : 255;
+  const row = `L,${beat},${s && s.on ? Math.round(s.x * 255) : 255},${Math.round(a.hue)},${Array.from({length: n}, (_, i) => Math.round(255 * clamp(a.levels && i in a.levels ? a.levels[i] : a.level, 0, 1)).toString(16).padStart(2, '0')).join('')}`;
+  out += `${row}*${sum(row)}\n`; pad.at = t; pad.busy = true;
+  pad.writer.write(new TextEncoder().encode(out)).catch(() => {}).finally(() => { pad.busy = false; });
+}
+function drawPad(m) {
+  const there = pad.port && performance.now() - pad.heard < 3000;
+  $('padBtn').textContent = there ? 'Touchscreen is connected' : 'Set up the touchscreen'; $('padGo').hidden = !!there;
+  $('padSay').textContent = m || (!pad.port ? 'Not connected.' : !there ? 'The cable is in, but the controller isn’t answering. If it isn’t on the board yet, install it below.' : !pad.touch ? 'Connected, but its screen isn’t feeling touches. Unplug it for ten seconds and plug it back in.'
+    : pad.version < PAD_VERSION ? 'Connected. There’s a newer version for it: press Install below.' : 'Connected and working. It reconnects by itself from now on.');
+}
+setInterval(() => { if (!$('pad').hidden && !pad.working) drawPad(); }, 1000);
+const closePad = () => { if (!pad.working) $('pad').hidden = true; };
+$('padBtn').onclick = () => { $('pad').hidden = false; drawPad(); };
+document.querySelectorAll('.closeP').forEach(b => b.onclick = closePad);
+async function choosePad() {
+  if (!navigator.serial) { drawPad('This browser can’t reach the cable. Open this page in Chrome on the Mac.'); return null; }
+  if (pad.port) return pad.port;
+  let p; try { p = await navigator.serial.requestPort(); } catch (e) { drawPad('No cable was chosen. The Elecrow is often called “USB Serial”.'); return null; }
+  if (p === port) { drawPad('That’s the lights’ cable. Choose the other one.'); return null; }
+  remember('pad', p); return p;
+}
+$('padGo').onclick = async () => {
+  const p = await choosePad(); if (!p) return; if (pad.port) return drawPad();
+  drawPad('Listening for the controller…');
+  if (await openPad(p, 6000)) drawPad(); else { drawPad('Nothing answered. If the controller isn’t on the board yet, install it below.'); $('padNew').open = true; }
+};
+/* Saving, installing and putting back all take the cable for themselves, then connect again. */
+async function padJob(what, job) {
+  const p = await choosePad(); if (!p) return;
+  pad.working = true; document.querySelectorAll('#pad button').forEach(b => b.disabled = true); let end;
+  try {
+    await closePort(); pad.working = true; drawPad(`${what}: getting the board ready…`);
+    end = await job(await import('./elecrow/install.js'), p, x => drawPad(`${what}: ${Math.round(100 * x)}%. Leave the cable in.`));
+  } catch (e) { end = `${what} didn’t finish. ${/[.]$/.test(e.message) ? e.message : 'Check the cable and try again.'}`; console.error(e); }
+  pad.working = false; document.querySelectorAll('#pad button').forEach(b => b.disabled = false);
+  await openPad(p, 6000);
+  drawPad(end);
+}
+$('padSave').onclick = () => padJob('Saving a copy', async (m, p, step) => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await m.save(p, step)])); a.download = `elecrow before ${new Date().toLocaleDateString('en-CA')}.bin`; a.click();
+  return `Saved in your Downloads as “${a.download}”. Keep it, so you can put it back.`;
+});
+$('padPut').onclick = () => padJob('Installing', async (m, p, step) => { await m.install(p, step); return 'Installed. The board is starting.'; });
+$('padBack').onclick = () => $('padFile').click();
+$('padFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; const data = new Uint8Array(await f.arrayBuffer());
+  if (data.length !== 0x400000) return drawPad('That isn’t a copy saved from the Elecrow.');
+  padJob('Putting it back', async (m, p, step) => { await m.restore(p, data, step); return 'The saved copy is back on the board.'; });
+};
 
 /* ---------- the web version ---------- */
 /* Opening the app gets the newest version (see sw.js). An app left open only offers it, with a
