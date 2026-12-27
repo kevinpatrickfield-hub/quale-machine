@@ -88,6 +88,7 @@ summary{cursor:pointer}
 #play.idle{cursor:none}
 #msg{position:absolute;top:24px;left:30px;background:#000;border-radius:12px;padding:10px 16px}
 @media(max-width:900px){#panel,#play.live #panel{grid-template-columns:1fr auto;gap:18px}#panel svg.curve,#keys{grid-column:1/-1}}
+.cue #map button>b,.cue #keys button>b,.cue .keys [data-n="49"]{display:none}
 </style>
 </head>
 <body>
@@ -198,11 +199,12 @@ summary{cursor:pointer}
 <div id="logic" role="dialog" aria-modal="true" aria-labelledby="logicH" hidden>
   <div>
     <h1 id="logicH">Follow Logic</h1>
-    <p>Logic leads. Draw a MIDI loop, and each note in it is a setting for the lights. The setting lasts as long as the note. When no note is playing, the lights rest.</p>
+    <p id="cueSay"></p>
     <div id="hear" role="status">Not listening yet. If Chrome asks to use MIDI, choose Allow.</div>
     <div class="keys" id="map"></div>
-    <p class="quiet">Play a color, a shape and which lights together, in any mix. A color by itself is a falling saw on every light. Everything pulses once a bar, on the 1, unless you also hold Every beat or On 2 and 4. Lights that take turns move with each pulse. The first note after a silence is the 1. Red always moves gently, even in Square, Punch and My wave, because flashing red is the riskiest. My wave rises, holds and falls once, and its sliders are below. Invert turns any wave upside down. Click a color to change it.</p>
+    <p class="quiet" id="mapSay">Play a color, a shape and which lights together, in any mix. A color by itself is a falling saw on every light. Everything pulses once a bar, on the 1, unless you also hold Every beat or On 2 and 4. Lights that take turns move with each pulse. The first note after a silence is the 1. Red always moves gently, even in Square, Punch and My wave, because flashing red is the riskiest. My wave rises, holds and falls once, and its sliders are below. Invert turns any wave upside down. Click a color to change it.</p>
     <div class="f"><label for="lPort">Listen to</label><select id="lPort"></select><span></span></div>
+    <div class="f"><label for="lCue">Notes from Logic</label><select id="lCue"><option value="cue">Only start the lights, on the 1</option><option value="notes">Choose colors and effects too</option></select><span></span></div>
     <div class="f"><label for="lCount">Lights in the circle</label><input id="lCount" type="number" min="1" max="24" step="1"><span></span></div>
     <p class="quiet" id="countNote" style="margin:4px 0 8px"></p>
     <div class="f"><label for="lBeats">Beats in a bar</label><input id="lBeats" type="number" min="2" max="12" step="1"><span></span></div>
@@ -218,7 +220,7 @@ summary{cursor:pointer}
         <li>Open Audio MIDI Setup on the Mac. Choose Window &gt; Show MIDI Studio, double-click IAC Driver, and tick “Device is online”.</li>
         <li>In Logic, choose Logic Pro &gt; Settings &gt; MIDI &gt; Inputs and turn the IAC Driver off, so Logic never hears its own notes.</li>
         <li>Choose File &gt; Project Settings &gt; Synchronization &gt; MIDI. Pick the IAC Driver as a destination and tick Clock. Each project keeps its own setting.</li>
-        <li>Choose Track &gt; New Tracks, click External MIDI, and pick the IAC Driver as the MIDI destination. This is your lights track.</li>
+        <li>Choose Track &gt; New Tracks, click External MIDI, and pick the IAC Driver as the MIDI destination. This is your lights track. One note at the start of its loop is enough.</li>
         <li>In the Live Loops grid, put your light loop on that track, in the same scene as the music loop, and make the two the same length. Set Quantize Start to 1 Bar.</li>
         <li>Start the scene, from the Launchpad’s scene buttons for example. Both start together, and this page should say it hears Logic.</li>
       </ol>
@@ -449,14 +451,15 @@ const ownAt = (x, o) => {
   const k = 100 * Math.max(1, (o.up + o.hold + o.down) / 100), u = o.up / k, h = u + o.hold / k, d = h + o.down / k;
   return x < u ? ss(0, u, x) : x <= h ? 1 : 1 - ss(h, d + 1e-6, x);
 };
-const LOGIC = {hues: PALETTES.Rainbow, square: 40, squareOn: 50, punch: 0, up: 20, hold: 10, down: 50, port: '', count: 6, beats: 4, rest: 'dark', late: 0, bpm: 90};
+const LOGIC = {cue: false, hues: PALETTES.Rainbow, square: 40, squareOn: 50, punch: 0, up: 20, hold: 10, down: 50, port: '', count: 6, beats: 4, rest: 'dark', late: 0, bpm: 90};
 function cleanLogic(o) {
   o = o && typeof o === 'object' ? o : {};
-  return {hues: PALETTES.Rainbow.map((h, i) => clamp(num(Array.isArray(o.hues) ? o.hues[i] : undefined, h), HUE_MIN, HUE_MAX)), port: typeof o.port === 'string' ? o.port : '', count: clamp(Math.round(num(o.count, 6)), 1, 24), beats: clamp(Math.round(num(o.beats, 4)), 2, 12), rest: o.rest === 'glow' ? 'glow' : 'dark', screen: o.screen === 'fill' ? 'fill' : 'circle',
+  return {cue: o.cue === true, hues: PALETTES.Rainbow.map((h, i) => clamp(num(Array.isArray(o.hues) ? o.hues[i] : undefined, h), HUE_MIN, HUE_MAX)), port: typeof o.port === 'string' ? o.port : '', count: clamp(Math.round(num(o.count, 6)), 1, 24), beats: clamp(Math.round(num(o.beats, 4)), 2, 12), rest: o.rest === 'glow' ? 'glow' : 'dark', screen: o.screen === 'fill' ? 'fill' : 'circle',
     late: clamp(num(o.late, 0), -200, 200), square: clamp(num(o.square, 40), 0, 100), squareOn: clamp(num(o.squareOn, 50), 15, 80), punch: clamp(num(o.punch, 0), 0, 100), up: clamp(num(o.up, 20), 0, 90), hold: clamp(num(o.hold, 10), 3, 90), down: clamp(num(o.down, 50), 3, 97), bpm: clamp(num(o.bpm, 90), 30, 220)};
 }
 const isColor = n => COLOR_NOTES.includes(n) || n === DRIFT, isMove = n => n in MOVES, isPick = n => n in PICKS;
-const groupOf = n => isColor(n) ? 'color' : isMove(n) ? 'shape' : isPick(n) ? 'lights' : n === HALF || n === SLOWER || n === EVERY || n === BACK || n === FLIP ? 'change' : null;
+const CUE = 1;   // any note at all, when Logic only gives the start of the bar
+const groupOf = n => n === CUE ? 'cue' : isColor(n) ? 'color' : isMove(n) ? 'shape' : isPick(n) ? 'lights' : n === HALF || n === SLOWER || n === EVERY || n === BACK || n === FLIP ? 'change' : null;
 const noteName = n => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][n % 12] + (Math.floor(n / 12) - 2);
 /* The tempo and the beat, from 24 ticks a beat. A straight line through the last beat's ticks smooths out the wobble. */
 class Clock {
@@ -488,7 +491,7 @@ class Show {
     this.o = cleanLogic(set); this.dark = clean(preset).dark / 100; this.steady = !!opt.steady;
     this.next = opt.hand || {}; this.hand = {...this.next}; this.count4 = null;   // choices made by touch: the ones waiting, and the ones that are on
     this.clock = new Clock(this.o.bpm); this.notes = new Map(); this.order = 0; this.queue = [];
-    this.t = null; this.zero = 0; this.now = -1e9; this.pulse = null; this.D = 1; this.on = false; this.stopping = Infinity; this.ticking = false;
+    this.t = null; this.zero = 0; this.now = -1e9; this.pulse = null; this.D = 1; this.on = false; this.stopping = Infinity; this.ticking = false; this.cued = -1e9;
     const rest = this.o.rest === 'glow' || this.steady ? GLOW : 0;
     this.rest = rest; this.guard = new Guard(rest); this.hue = 215; this.want = 215; this.goal = 215; this.p = {sharp: false};
     this.level = rest; this.black = 9;
@@ -516,14 +519,17 @@ class Show {
     if (s === 0xfc) this.stopping = t + 0.3;                       // Logic also sends stop, then continue, when a cycle jumps
     else if (s === 0xfa || s === 0xfb) this.stopping = Infinity;
     else if (k === 0xb0) this.release(t);
+    else if (this.o.cue && (k === 0x80 || !b)) { if (!this.ticking && this.notes.has(CUE)) this.notes.get(CUE).end = t + HOLD; }   // a cue can be short: the lights go on until Logic stops
     else if (k === 0x90 && b > 0) {
+      if (this.o.cue) a = CUE;
       const group = groupOf(a); if (!group) return;
       const beat = this.clock.at(t);
       if (!this.on) { this.zero = beat; this.on = true; this.bars = 0; this.turn = 0; this.cycle = 0; this.due = false; this.pick = null; }          // the first note after silence is the 1
       else {   // later notes that land on the 1 only correct small errors
         const bar = this.o.beats, off = beat - this.zero - Math.round((beat - this.zero) / bar) * bar;
-        if (Math.abs(off) < (this.ticking ? 0.06 : 0.25)) this.zero += off;
+        if (Math.abs(off) < (this.ticking ? 0.06 : 0.25) || (this.o.cue && beat - this.cued > bar - 0.06)) this.zero += off;   // a cue that comes once a bar or less is always the 1
       }
+      this.cued = beat;
       if (group === 'color' && this.move === 'follow' && this.fresh) this.due = true;   // each new note moves on to the next light
       if (group === 'color') this.fresh = true;
       const old = this.notes.get(a);
@@ -991,7 +997,7 @@ lightLabel();
 const GKEY = 'quale-machine-logic-1';
 const hand = {};   // what the touchscreen has chosen, waiting or on
 let got = {}, G = cleanLogic(null), midi = null, monitor = null, live = false, lastNote = null;
-try { G = cleanLogic(JSON.parse(localStorage.getItem(GKEY))); } catch (e) {}
+try { const o = JSON.parse(localStorage.getItem(GKEY)) || {}; G = cleanLogic({...o, cue: o.cue !== false}); } catch (e) { G.cue = true; }
 const saveG = () => { G = cleanLogic(G); try { localStorage.setItem(GKEY, JSON.stringify(G)); } catch (e) {} };
 /* The note map, on the setup page and while playing. While playing, a press holds that note, as a backup for Logic. */
 const WAVES = Object.fromEntries(Object.entries({sine: 'M1 2C10 2 13 14 23 14S36 2 45 2', pulse: 'M1 14V2L44 14V2', rise: 'M1 14L44 2V14', square: 'M1 14V2H23V14H45', sharp: 'M1 14V2H6V14H45', breath: 'M1 14C12 14 12 2 23 2S34 14 45 14', own: 'M1 14C6 14 6 2 11 2H18C28 2 28 14 38 14H45', steady: 'M1 5H45'})
@@ -1012,10 +1018,16 @@ function keymap(el, press) {
 const lit = (el, on) => el.querySelectorAll('[data-n]').forEach(b => b.classList.toggle('on', on(+b.dataset.n)));
 const down = new Set();
 let picked = 0;   // the color being changed
+const kindOf = n => isColor(n) ? 'color' : isMove(n) ? 'shape' : isPick(n) ? 'lights' : KIND[n];
 function drawKeys() {
-  keymap($('map')); keymap($('keys'), n => { if (run && run.live && !run.stopAt) hear([run.s.notes.has(n) ? 0x80 : 0x90, n, 100], performance.now()); });
+  keymap($('map')); keymap($('keys'), n => {
+    if (!run || !run.live || run.stopAt) return;
+    if (!run.s.o.cue) return hear([run.s.notes.has(n) ? 0x80 : 0x90, n, 100], performance.now());
+    const k = kindOf(n); if (hand[k] === n) delete hand[k]; else hand[k] = n; tell(true);   // the same as a touch on the board
+    if (!run.s.on && !run.s.ticking) hear([0x90, 60, 100], performance.now());   // no Logic: a click starts the lights at the set tempo
+  });
   COLOR_NOTES.forEach((n, i) => { const b = $('map').querySelector(`[data-n="${n}"]`); b.tabIndex = 0; b.setAttribute('aria-pressed', i === picked); b.style.outline = i === picked ? '2px solid #a5a19a' : ''; b.onclick = () => { picked = i; drawKeys(); $('lHue').focus(); }; });
-  $('lHueL').textContent = `Color of ${noteName(COLOR_NOTES[picked])}`; $('lHue').value = G.hues[picked]; $('lHueO').value = hueName(G.hues[picked]);
+  $('lHueL').textContent = G.cue ? 'The chosen color' : `Color of ${noteName(COLOR_NOTES[picked])}`; $('lHue').value = G.hues[picked]; $('lHueO').value = hueName(G.hues[picked]);
   const name = Object.keys(PALETTES).find(k => PALETTES[k].join() === G.hues.join()) || '';
   document.querySelectorAll('.palette').forEach(el => { el.replaceChildren(...Object.keys(PALETTES).map(k => new Option(k, k)), ...(name ? [] : [new Option('My own', '')])); el.value = name; });
 }
@@ -1064,8 +1076,8 @@ function hearing() {
       : got.notes ? 'Notes are arriving, but no tempo. While Logic plays, that means Clock isn’t ticked for this port. Check step 3 below.'
       : got.other ? `Nothing here, but a tempo is arriving on ${got.other}. Choose that instead, or change the destination in Logic.`
       : `Nothing has arrived from ${port} yet. Press play in Logic. If this stays, check steps 3 and 4 below.`)
-      + (lastNote === null ? '' : ` Last note: ${noteName(lastNote)}${known ? '' : ', which isn’t used'}.`);
-    lit($('map'), n => down.has(n));
+      + (lastNote === null ? '' : ` Last note: ${noteName(lastNote)}${known || G.cue ? '' : ', which isn’t used'}.`);
+    lit($('map'), n => !G.cue && down.has(n));
   }
   setTimeout(hearing, 100);
 }
@@ -1073,6 +1085,9 @@ const lights = () => kinds.length > 1 ? kinds.length : G.count;
 function drawG() {
   $('lCount').value = lights(); $('lCount').disabled = kinds.length > 1;
   $('countNote').textContent = kinds.length > 1 ? 'From the light setup, in the order you added them.' : kinds.length ? 'Shown on the screen only for now. Your lights share one address, so they all play together until each has its own. That’s in the light setup.' : 'Shown on the screen until you set up lights.';
+  $('lCue').value = G.cue ? 'cue' : 'notes'; $('mapSay').hidden = G.cue; document.body.classList.toggle('cue', G.cue);
+  $('cueSay').textContent = G.cue ? 'Logic keeps the beat, and you choose the colors and effects here or on the touchscreen. Send one note, any note, at the start of a bar. The lights go on until Logic stops or you press Stop. Click a color below to change it.'
+    : 'Logic leads. Draw a MIDI loop, and each note in it is a setting for the lights. The setting lasts as long as the note. When no note is playing, the lights rest.';
   $('lBeats').value = G.beats; $('lRest').value = G.rest; $('lScreen').value = G.screen; $('lLate').value = G.late; $('lLateO').value = G.late ? `${Math.abs(G.late)} ms ${G.late < 0 ? 'early' : 'late'}` : 'together'; $('lBpm').value = G.bpm; }
 /* The square and the punch, adjusted by hand, before or while they play. */
 const SHAPERS = {up: ['My wave, rise', 0, 90], hold: ['My wave, hold', 3, 90], down: ['My wave, fall', 3, 97], square: ['Square fade', 0, 100], squareOn: ['Square length', 15, 80], punch: ['Punch fade', 0, 100]};
@@ -1092,6 +1107,7 @@ drawShapes(); drawKeys();
 document.querySelectorAll('.palette').forEach(el => el.onchange = () => { if (PALETTES[el.value]) setHues([...PALETTES[el.value]]); });
 $('lPort').onchange = e => { G.port = e.target.value; saveG(); down.clear(); lastNote = null; got = {}; monitor = new Clock(G.bpm); ports(); };
 for (const [id, k] of [['lBeats', 'beats'], ['lRest', 'rest'], ['lScreen', 'screen'], ['lCount', 'count'], ['lBpm', 'bpm']]) $(id).onchange = e => { G[k] = e.target.value; saveG(); drawG(); };
+$('lCue').onchange = e => { G.cue = e.target.value === 'cue'; saveG(); drawG(); drawKeys(); };
 $('lLate').oninput = e => { G.late = +e.target.value; saveG(); drawG(); };
 $('logicBtn').onclick = () => { got = {}; monitor = new Clock(G.bpm); down.clear(); lastNote = null; drawG(); $('logic').hidden = false; listen(); hearing(); };
 const closeLogic = () => { $('logic').hidden = true; };
@@ -1151,7 +1167,7 @@ function frame() {
   if (!run) return;
   follow();
   if (run.live && !run.stopAt) {
-    $('bpm').textContent = Math.round(run.shown.T); $('where').textContent = run.shown.text; lit($('keys'), n => KIND[n] ? run.s.has(n) : n === run.s.using('color', isColor) || n === run.s.using('shape', isMove) || n === run.s.using('lights', isPick));
+    $('bpm').textContent = Math.round(run.shown.T); $('where').textContent = run.shown.text; lit($('keys'), n => run.s.o.cue ? hand[kindOf(n)] === n : KIND[n] ? run.s.has(n) : n === run.s.using('color', isColor) || n === run.s.using('shape', isMove) || n === run.s.using('lights', isPick));
   } else if (!run.stopAt) {
     const a = run.shown; run.place(a);
     $('bpm').textContent = a.i === 0 || a.i === 5 ? '–' : Math.round(a.T);
