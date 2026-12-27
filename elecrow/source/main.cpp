@@ -51,7 +51,7 @@ static bool wakeTouch() {
     delay(200);
   }
   Wire.beginTransmission(0x18); bool small = Wire.endTransmission() == 0; bool ok = answers();
-  found = small | digitalRead(19) << 1 | digitalRead(20) << 2 | way << 3; if (ok) turn = 0;
+  found = small | gpio_get_level(GPIO_NUM_19) << 1 | gpio_get_level(GPIO_NUM_20) << 2 | way << 3; if (ok) turn = 0;
   return ok;
 }
 static void touchTask(void *) {
