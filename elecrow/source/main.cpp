@@ -37,19 +37,29 @@ static bool gtRead(uint16_t reg, uint8_t *to, int n) {
   Wire.beginTransmission(gt); Wire.write(reg >> 8); Wire.write(reg & 255); if (Wire.endTransmission()) return false;
   if (Wire.requestFrom((int)gt, n) != n) return false; for (int i = 0; i < n; i++) to[i] = Wire.read(); return true;
 }
+/* What was found, for the page on the Mac: 1 the small chip answers, 2 and 4 the two wires are free, and then how touch was woken, times 8. */
+static volatile uint8_t found = 0;
+static bool answers() { for (uint8_t at : {0x5d, 0x14}) { gt = at; if (wrote(at, {0x81, 0x4e, 0})) return true; } return false; }
+/* Boards differ in what wakes the touch chip, and on some a reset is what stops it. So the first tries leave it alone. */
 static bool wakeTouch() {
-  pinMode(38, OUTPUT); digitalWrite(38, LOW);
-  wrote(0x18, {2, 0x00}); wrote(0x18, {1, 0x00}); wrote(0x18, {3, 0xfc}); delay(20);   // both wires low
-  wrote(0x18, {1, 0x01}); delay(100); wrote(0x18, {3, 0xfe}); delay(60);               // let go of reset, then of the other one
-  for (uint8_t at : {0x5d, 0x14}) { gt = at; if (wrote(at, {0x81, 0x4e, 0})) return true; }
-  return false;
+  static uint8_t turn = 0; uint8_t way = turn++ % 5; pinMode(38, INPUT);
+  if (way == 2) { wrote(0x18, {3, 0xff}); delay(300); }                                  // let go of both wires, as after power-up
+  else if (way > 2) {                                                                    // Elecrow's own reset, and the same one that then lets go of both wires
+    if (way == 3) { pinMode(38, OUTPUT); digitalWrite(38, LOW); }
+    wrote(0x18, {2, 0x00}); wrote(0x18, {1, 0x00}); wrote(0x18, {3, 0xfc}); delay(20);
+    if (way == 3) { wrote(0x18, {1, 0x01}); delay(100); wrote(0x18, {3, 0xfe}); } else { wrote(0x18, {3, 0xfd}); delay(100); wrote(0x18, {3, 0xff}); }
+    delay(200);
+  }
+  Wire.beginTransmission(0x18); bool small = Wire.endTransmission() == 0; bool ok = answers();
+  found = small | digitalRead(19) << 1 | digitalRead(20) << 2 | way << 3; if (ok) turn = 0;
+  return ok;
 }
 static void touchTask(void *) {
-  Wire.begin(19, 20, 400000); Wire.setTimeOut(20); int wide = 800, tall = 480, misses = 0; uint32_t tried = 0; bool on[16] = {}; int16_t lx[16], ly[16];
+  delay(300); Wire.begin(19, 20, 100000); Wire.setTimeOut(20); int wide = 800, tall = 480, misses = 0; uint32_t tried = 0; bool on[16] = {}; int16_t lx[16], ly[16];
   auto letGo = [&] { for (uint8_t i = 0; i < 16; i++) if (on[i]) { Event e{2, i, 0, 0}; xQueueSend(events, &e, 0); on[i] = false; } };
   for (;; vTaskDelay(pdMS_TO_TICKS(8))) {
-    if (!touchWorks) {   // tried again every 2 seconds, for as long as it takes
-      if (tried && millis() - tried < 2000) continue;
+    if (!touchWorks) {   // tried again every second, in different ways, for as long as it takes
+      if (tried && millis() - tried < 1000) continue;
       tried = millis(); if (!wakeTouch()) continue;
       uint8_t c[4]; if (gtRead(0x8048, c, 4)) { int w = c[0] | c[1] << 8, h = c[2] | c[3] << 8; if (w >= 100 && h >= 100 && w <= 4096 && h <= 4096) wide = w, tall = h; }
       touchWorks = true; misses = 0;
@@ -83,7 +93,7 @@ void loop() {
     if (c == '\n') { line[n] = 0; if (unseal(line)) ui->hear(line, millis()); n = 0; } else if (n < 255) line[n++] = c; else n = 0;
   }
   Event e; while (xQueueReceive(events, &e, 0)) e.kind == 0 ? ui->down(e.id, e.x, e.y, millis()) : e.kind == 1 ? ui->move(e.id, e.x, e.y) : ui->up(e.id);
-  if (millis() - hello > 1000) { hello = millis(); char b[24]; snprintf(b, sizeof b, "H,%d,%d", VERSION, touchWorks ? 1 : 0); out(b); }
+  if (millis() - hello > 1000) { hello = millis(); char b[32]; snprintf(b, sizeof b, "H,%d,%d,%d", VERSION, touchWorks ? 1 : 0, found); out(b); }
   if (millis() - last > 15) { last = millis(); ui->draw(last); }
   delay(1);
 }

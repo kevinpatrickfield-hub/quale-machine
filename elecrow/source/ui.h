@@ -8,7 +8,7 @@
 #include <string.h>
 #include "fonts.h"
 
-constexpr int VERSION = 1;   // PAD_VERSION in index.html
+constexpr int VERSION = 2;   // PAD_VERSION in index.html
 constexpr int BACK_BEAT = 58, EVERY = 56, SLOWER = 54, HALF = 51, FLIP = 73, DRIFT = 42, SET = 1000, OWN = 72, MOST = 24;
 constexpr int COLORS[7] = {36, 38, 40, 41, 43, 45, 47};
 struct Palette { const char *name; int hue[7]; };
