@@ -1211,7 +1211,7 @@ draw();
 /* ---------- the touchscreen ---------- */
 /* An Elecrow board on a USB cable. It sends what was touched, and draws only what this page tells it, so the
    two can't disagree. Each message is one line that ends in * and a check value. */
-const PKEY = 'quale-machine-ports-1', PAD_VERSION = 1;
+const PKEY = 'quale-machine-ports-1', PAD_VERSION = 2;
 const pad = {port: null, writer: null, reader: null, heard: -9, version: 0, touch: true, last: '', at: 0, frame: 0, busy: false, working: false};
 let known = {}; try { known = JSON.parse(localStorage.getItem(PKEY)) || {}; } catch (e) {}
 const idOf = p => { const i = p.getInfo ? p.getInfo() : {}; return `${i.usbVendorId}:${i.usbProductId}`; };
@@ -1257,9 +1257,9 @@ async function listenPad(p, reader) {
   if (pad.port === p) { await closePort(); if (run && !run.stopAt) say('The touchscreen has lost its cable. The lights carry on as they are. The space bar still stops them.'); }
 }
 /* What the board says: H is hello, once a second. T is a touch. */
-function touched([kind, a, b]) {
+function touched([kind, a, b, c]) {
   if (kind === 'H') {
-    const first = performance.now() - pad.heard > 3000; pad.heard = performance.now(); pad.version = +a; pad.touch = b !== '0';
+    const first = performance.now() - pad.heard > 3000; pad.heard = performance.now(); pad.version = +a; pad.touch = b !== '0'; pad.found = c === undefined ? -1 : +c;
     if (first) { pad.last = ''; drawPad(); if (run && !run.stopAt && /touchscreen/.test($('msg').textContent)) $('msg').hidden = true; }
     return;
   }
@@ -1294,8 +1294,9 @@ function tell(soon) {
 function drawPad(m) {
   const there = pad.port && performance.now() - pad.heard < 3000;
   $('padBtn').textContent = there ? 'Touchscreen is connected' : 'Set up the touchscreen'; $('padGo').hidden = !!there;
-  $('padSay').textContent = m || (!pad.port ? 'Not connected.' : !there ? 'The cable is in, but the controller isn’t answering. If it isn’t on the board yet, install it below.' : !pad.touch ? 'Connected, but its screen isn’t feeling touches. Unplug it for ten seconds and plug it back in.'
-    : pad.version < PAD_VERSION ? 'Connected. There’s a newer version for it: press Install below.' : 'Connected and working. It reconnects by itself from now on.');
+  $('padSay').textContent = m || (!pad.port ? 'Not connected.' : !there ? 'The cable is in, but the controller isn’t answering. If it isn’t on the board yet, install it below.' : pad.version < PAD_VERSION ? 'Connected. There’s a newer version for it: press Install below.'
+    : !pad.touch ? `Connected, but its screen isn’t feeling touches. Unplug it for ten seconds and plug it back in. If this stays, tell Claude: touch code ${pad.found & 7}.`
+    : 'Connected and working. It reconnects by itself from now on.');
 }
 setInterval(() => { if (!$('pad').hidden && !pad.working) drawPad(); }, 1000);
 const closePad = () => { if (!pad.working) $('pad').hidden = true; };
