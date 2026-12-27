@@ -62,9 +62,9 @@ h2{font-size:15px;font-weight:600;margin:0 0 10px}
 #shapes .f{grid-template-columns:104px 1fr 44px;min-height:30px;font-size:14px;gap:10px}
 .shapes svg{display:inline-block;vertical-align:middle;margin:0 14px 0 6px}
 .shapes p{white-space:nowrap}
-#play:not(.live) #shapes{display:none}#play.idle #shapes{opacity:0}
+#play:not(.live) #shapes{display:none}
 @media(max-width:900px){#shapes{display:none}}
-#play:not(.live) #ring,#play.fill.idle #ring{opacity:0}
+#play:not(.live) #ring{opacity:0}
 /* While following Logic, every note button is one size and the text beside them has a fixed space, so nothing moves as notes come and go. */
 #panel .keys{gap:6px}#panel .keys>div{gap:6px}#panel .keys button{flex:none;width:94px;height:58px;padding:4px 8px;font-size:12.5px;line-height:1.2;overflow:hidden}
 #panel .keys svg{height:13px;margin-top:2px!important}
@@ -1045,7 +1045,7 @@ const STEP = 0.01, AHEAD = 0.2;
 const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'], {type: 'text/javascript'})));
 let run = null, wake = null, idleT, preview = false;
 async function start(steady) {
-  $('note').hidden = true; $('play').classList.toggle('live', live); $('play').classList.toggle('fill', G.screen === 'fill');
+  $('note').hidden = true; $('play').classList.toggle('live', live);
   if (live) return startLive(steady);
   await audio();
   out = ctx.createGain(); out.gain.value = P.vol / 100; out.connect(ctx.bus);
