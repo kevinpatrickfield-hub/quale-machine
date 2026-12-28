@@ -108,7 +108,7 @@ summary{cursor:pointer}
 #tune p{margin:12px 0 0;grid-column:1/-1}
 #dHue{appearance:none;-webkit-appearance:none;height:12px;border-radius:6px}
 #dHue::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid #000}
-.cue #play.live #ring{left:auto;right:34px;top:58px;width:var(--side);height:var(--side);transform:none}
+.cue #play.live #ring{left:auto;right:34px;top:86px;width:var(--side);height:var(--side);transform:none}
 .cue #play.live #ring i{border-color:#4a463f;cursor:pointer;width:52px;height:52px;margin:-26px}
 .cue #play.live #ring i.in{border-color:#fff}
 .cue #play.live #panel{left:auto;right:24px;width:calc(var(--side) + 20px);padding:0 0 20px;grid-template-columns:1fr;gap:14px}
@@ -116,6 +116,11 @@ summary{cursor:pointer}
 .cue #play.live #beats{display:flex;justify-content:center;gap:12px;margin:12px 0}
 #beats i{width:14px;height:14px;border-radius:50%;background:#33302c}#beats i.on{background:#f4f2ee}
 #rates [data-k="one"]:nth-child(5){border-color:#a5a19a}
+#desk #more{position:fixed;top:10px;right:34px;width:var(--side);padding:9px;z-index:1}
+#desk:not(.simple) #moves,#desk.simple .extra,#desk.simple #palettes,#desk.simple .f,#desk.simple [data-k="beat"],#desk.simple .timing h2,#desk.simple [data-n="42"]{display:none}
+#desk.simple{gap:34px}#desk.simple #swatches{--n:7;margin:0!important}#desk.simple #swatches button{height:120px;font-size:16px}
+#desk.simple #basics button{padding:22px 10px;font-size:20px;font-weight:500}#desk.simple #basics small{display:block;margin-top:6px;font-size:14px;font-weight:400;color:inherit;opacity:.75}
+#desk.simple #rates{display:flex;flex-wrap:wrap}#desk.simple #rates button{padding:14px 22px}
 .cue #play.live #msg{top:8px;padding:10px 0}
 @media(max-width:900px){.cue #play.live{--side:170px}.cue #play.live #ring i{width:38px;height:38px;margin:-19px}#desk .set{grid-template-columns:repeat(4,minmax(0,1fr))}#desk .set button{min-height:64px}.cue #play.live .num{font-size:60px}#tune{height:auto;grid-template-columns:1fr}}
 @media(max-height:790px){#desk{gap:12px}#desk h2{margin-bottom:6px}#desk .f{margin-top:4px}}
@@ -297,11 +302,13 @@ summary{cursor:pointer}
   <div id="ring" aria-hidden="true"></div>
   <div class="shapes" id="shapes"></div>
   <div id="desk">
+    <button id="more"></button>
+    <section id="moves"><h2>Movement</h2><div class="set" id="basics" style="--n:3"></div></section>
     <section><h2>Color</h2><div class="set" id="palettes"></div><div class="set" id="swatches" style="margin-top:8px"></div>
       <label class="f"><span>Change this color</span><input type="range" id="dHue" min="8" max="300" step="1"><output id="dHueO"></output></label></section>
-    <section><h2>Wave</h2><div class="set" id="waves" style="--n:10"></div><div id="tune"></div></section>
-    <section><h2>Which lights</h2><div class="set" id="picks" style="--n:9"></div></section>
-    <section><h2>Timing</h2><div class="set" id="rates" style="--n:5"></div>
+    <section class="extra"><h2>Wave</h2><div class="set" id="waves" style="--n:10"></div><div id="tune"></div></section>
+    <section class="extra"><h2>Which lights</h2><div class="set" id="picks" style="--n:9"></div></section>
+    <section class="timing"><h2>Timing</h2><div class="set" id="rates" style="--n:5"></div>
       <p class="quiet" style="margin:8px 0 0;font-size:14px">If the lights land on the wrong beat, press This is the 1 as a bar starts.<span id="tapSay"> If the tempo is wrong, tap the beat four times or more.</span></p>
       <label class="f"><span>Light earlier or later</span><input type="range" id="dLate" min="-200" max="200" step="5"><output id="dLateO" style="white-space:nowrap"></output></label></section>
   </div>
@@ -505,10 +512,10 @@ const ownAt = (x, o) => {
   const k = 100 * Math.max(1, (o.up + o.hold + o.down) / 100), u = o.up / k, h = u + o.hold / k, d = h + o.down / k;
   return x < u ? ss(0, u, x) : x <= h ? 1 : 1 - ss(h, d + 1e-6, x);
 };
-const LOGIC = {cue: false, hues: PALETTES.Rainbow, square: 40, squareOn: 50, punch: 0, up: 20, hold: 10, down: 50, port: '', count: 6, beats: 4, rest: 'dark', late: 0, bpm: 90};
+const LOGIC = {simple: true, cue: false, hues: PALETTES.Rainbow, square: 40, squareOn: 50, punch: 0, up: 20, hold: 10, down: 50, port: '', count: 6, beats: 4, rest: 'dark', late: 0, bpm: 90};
 function cleanLogic(o) {
   o = o && typeof o === 'object' ? o : {};
-  return {cue: o.cue === true, lateM: clamp(num(o.lateM, 0), -200, 200), hues: PALETTES.Rainbow.map((h, i) => clamp(num(Array.isArray(o.hues) ? o.hues[i] : undefined, h), HUE_MIN, HUE_MAX)), port: typeof o.port === 'string' ? o.port : '', count: clamp(Math.round(num(o.count, 6)), 1, 24), beats: clamp(Math.round(num(o.beats, 4)), 2, 12), rest: o.rest === 'glow' ? 'glow' : 'dark', screen: o.screen === 'fill' ? 'fill' : 'circle',
+  return {simple: o.simple !== false, cue: o.cue === true, lateM: clamp(num(o.lateM, 0), -200, 200), hues: PALETTES.Rainbow.map((h, i) => clamp(num(Array.isArray(o.hues) ? o.hues[i] : undefined, h), HUE_MIN, HUE_MAX)), port: typeof o.port === 'string' ? o.port : '', count: clamp(Math.round(num(o.count, 6)), 1, 24), beats: clamp(Math.round(num(o.beats, 4)), 2, 12), rest: o.rest === 'glow' ? 'glow' : 'dark', screen: o.screen === 'fill' ? 'fill' : 'circle',
     late: clamp(num(o.late, 0), -200, 200), square: clamp(num(o.square, 40), 0, 100), squareOn: clamp(num(o.squareOn, 50), 15, 80), punch: clamp(num(o.punch, 0), 0, 100), up: clamp(num(o.up, 20), 0, 90), hold: clamp(num(o.hold, 10), 3, 90), down: clamp(num(o.down, 50), 3, 97), bpm: clamp(num(o.bpm, 90), 30, 220)};
 }
 const isColor = n => COLOR_NOTES.includes(n) || n === DRIFT, isMove = n => n in MOVES, isPick = n => n in PICKS;
@@ -1049,6 +1056,9 @@ const LKEY = 'quale-machine-lights-1', ROLES = ['red', 'green', 'blue', 'amber',
 const TRIMS = {bright: ['Brightness', 10, 100, 70], floor: ['Lowest glow', 0, 25, 0], red: ['Red', 20, 100, 100], green: ['Green', 20, 100, 100], blue: ['Blue', 20, 100, 100], amber: ['Amber in the gold', 0, 100, 50]};
 let walk = null, port = null, writer = null, sending = false, lastSend = 0, kinds = [], cur = 0, learn = null;
 const dmx = new Uint8Array(513);
+/* On many lights the dimmer's channel flashes by itself when it's set above about half. So it never goes higher than setup went
+   while the light was being learned, where it was seen to hold still. */
+const SEEN = 130;
 try { kinds = [].concat(JSON.parse(localStorage.getItem(LKEY)) || []).map(cleanKind).filter(Boolean); } catch (e) {}
 function cleanKind(m) {
   if (!m || !Array.isArray(m.roles)) return null;
@@ -1056,6 +1066,8 @@ function cleanKind(m) {
   if (!['red', 'green', 'blue'].every(c => roles.includes(c))) return null;
   const k = {addr: Math.round(clamp(num(m.addr, 1), 1, 497)), roles};
   for (const t in TRIMS) k[t] = clamp(num(m[t], TRIMS[t][3]), TRIMS[t][1], TRIMS[t][2]);
+  if (m.steady !== true && roles.includes('dimmer')) k.bright = Math.min(100, Math.round(k.bright * 255 / SEEN));   // saved before the limit: as bright as the limit allows
+  k.steady = true;
   return k;
 }
 const saveKinds = () => { try { localStorage.setItem(LKEY, JSON.stringify(kinds)); } catch (e) {} };
@@ -1072,7 +1084,7 @@ function lamps(hue, room, levels) {   // levels: one for each light, when each h
     for (const x in v) v[x] /= m;
     v.amber = gold * k.amber / 100;
     k.roles.forEach((role, i) => {
-      if (role === 'dimmer') dmx[k.addr + i] = Math.round(255 * top);
+      if (role === 'dimmer') dmx[k.addr + i] = Math.round(SEEN * top);
       else if (role in v) dmx[k.addr + i] = Math.round(255 * v[role] * (dim ? 1 : top));
     });
   }
@@ -1089,7 +1101,7 @@ function light(hue, level, levels) {
 async function send() {
   if (!writer || sending) return;
   const n = Math.max(96, ...kinds.map(k => k.addr + 16), learn ? learn.addr + 16 : 0) + 1, size = Math.min(513, n);
-  if (performance.now() - lastSend < size * 0.044 + 12) return;   // let the last message finish first
+  if (performance.now() - lastSend < size * 0.044 + 15) return;   // let the last message finish first: the pause that starts a new one would cut it short, and lights flicker
   sending = true;
   try {
     await port.setSignals({break: true}); await port.setSignals({break: false});
@@ -1188,8 +1200,8 @@ function answer(role) {
 function learning() {
   if (!learn || !learn.order) return;
   const s = (performance.now() - learn.t) / 1000; dmx.fill(0);
-  if (learn.hold !== null) dmx[learn.addr + learn.hold] = Math.round(130 * ss(0, 1.5, s));
-  dmx[learn.addr + learn.order[learn.k]] = Math.round(130 * ss(0.5, 4, s));
+  if (learn.hold !== null) dmx[learn.addr + learn.hold] = Math.round(SEEN * ss(0, 1.5, s));
+  dmx[learn.addr + learn.order[learn.k]] = Math.round(SEEN * ss(0.5, 4, s));
 }
 let edit = null;   // which kind is being learned again, or null for a new one
 function askKind(e) {
@@ -1291,6 +1303,8 @@ function drawDesk() {
   $('swatches').replaceChildren(...COLOR_NOTES.map((n, i) => { const e = b('color', n, hueName(G.hues[i])); e.style.background = rgb(G.hues[i]); if (G.hues[i] > 222 && G.hues[i] < 280) e.style.color = '#fff'; return e; }),
     Object.assign(b('color', DRIFT, 'Slow drift'), {style: `background:linear-gradient(90deg,${G.hues.map(h => rgb(h)).join(',')})`}));
   const turn = (k, n, html) => b(k, n, html, () => choose(k, chose(k) === n ? 0 : n));
+  $('desk').classList.toggle('simple', G.simple); $('more').textContent = G.simple ? 'More controls' : 'Simple controls';
+  $('basics').replaceChildren(...Object.entries(BASICS).sort((a, b) => b[0] - a[0]).map(([n, [name, says]]) => b('shape', +n, `${name}<small>${says}</small>`)));
   $('waves').replaceChildren(...[50, 52, 48, 53, 55, 57, 72, 59].map(n => b('shape', n, WAVES[MOVES[n][1]] + MOVES[n][0])), turn('flip', FLIP, WAVES.pulse.replace('<svg', '<svg transform="scale(1 -1)"') + 'Upside down'), turn('half', HALF, WAVES.steady.replace('M1 5', 'M1 11') + 'Half as bright'));
   $('picks').replaceChildren(...[60, 62, 71, 69, 63, 64, 65, 67, 61].map(n => b('lights', n, pattern(PICKS[n][1], lights()) + PICKS[n][0])));
   $('rates').replaceChildren(b('beat', 0, 'Every bar'), b('beat', SLOWER, 'Every other bar'), b('beat', BACK, 'On 2 and 4'), b('beat', EVERY, 'Every beat'),
@@ -1301,6 +1315,10 @@ function drawDesk() {
   $('rates').querySelector('[data-k=one]').title = 'Press this on the first beat of the bar if the lights land on the wrong beat';
   $('tapSay').hidden = !music; showDesk();
 }
+/* The simple controls: one movement and one color, on every light, with nothing layered on top. */
+const BASICS = {59: ['Steady', 'Holds still'], 57: ['Slow breath', 'Rises and falls gently'], 50: ['On the 1', 'Fades once a bar']};
+function plain() { hand.shape = chose('shape') in BASICS && hand.shape !== undefined ? hand.shape : 59; if (hand.color === DRIFT) hand.color = COLOR_NOTES[1]; Object.assign(hand, {lights: 60, beat: 0, half: 0, flip: 0}); }
+$('more').onclick = () => { G.simple = !G.simple; saveG(); if (G.simple) { if (G.hues.join() !== PALETTES.Rainbow.join()) setHues([...PALETTES.Rainbow]); plain(); } drawDesk(); tell(true); };
 let tuned = '', drawn = 0, music = false, ear = null, beaten = [];
 const lateOf = () => music ? 'lateM' : 'late';   // the music's delay is not Logic's delay
 function showDesk() {
@@ -1379,7 +1397,7 @@ function drawG() {
   $('lCount').value = lights(); $('lCount').disabled = kinds.length > 1;
   $('countNote').textContent = kinds.length > 1 ? 'From the light setup, in the order you added them.' : kinds.length ? 'Shown on the screen only for now. Your lights share one address, so they all play together until each has its own. That’s in the light setup.' : 'Shown on the screen until you set up lights.';
   $('lCue').value = G.cue ? 'cue' : 'notes'; $('mapSay').hidden = G.cue; document.body.classList.toggle('cue', G.cue);
-  $('cueSay').textContent = G.cue ? 'Logic keeps the beat, and you choose the colors and effects here or on the touchscreen. Send one note, any note, at the start of a bar. The lights go on until Logic stops or you press Stop. Every choice is on the next screen.'
+  $('cueSay').textContent = G.cue ? 'Logic keeps the beat, and you choose the colors and effects here. Send one note, any note, at the start of a bar. The lights go on until Logic stops or you press Stop. Every choice is on the next screen.'
     : 'Logic leads. Draw a MIDI loop, and each note in it is a setting for the lights. The setting lasts as long as the note. When no note is playing, the lights rest.';
   $('lBeats').value = G.beats; $('lRest').value = G.rest; $('lScreen').value = G.screen; $('lLate').value = G.late; $('lLateO').value = G.late ? `${Math.abs(G.late)} ms ${G.late < 0 ? 'early' : 'late'}` : 'together'; $('lBpm').value = G.bpm; }
 /* The square and the punch, adjusted by hand, before or while they play. */
@@ -1472,18 +1490,21 @@ async function start(steady) {
 }
 async function startLive(steady) {
   document.body.classList.toggle('cue', G.cue || music); down.clear();
+  if (G.simple && (G.cue || music)) { if (G.hues.join() !== PALETTES.Rainbow.join()) setHues([...PALETTES.Rainbow]); plain(); }
   const s = new Show(music ? {...G, cue: true, beats: 4, late: G.lateM, count: lights()} : {...G, count: lights()}, P, {steady, hand});
   $('ring').replaceChildren(...s.levels.map((_, i) => { const d = document.createElement('i'), a = i / s.levels.length * 2 * Math.PI; d.style.left = 50 + 44 * Math.sin(a) + '%'; d.style.top = 50 - 44 * Math.cos(a) + '%'; d.textContent = i + 1; return d; }));
   run = {s, steady, live: true, music, shown: s.out(), stopAt: 0, heardPort: false};
   $('setup').hidden = true; $('play').hidden = false; $('msg').hidden = true;
   $('stop').innerHTML = 'Stop<small>space bar</small>';
-  $('beats').replaceChildren(...Array.from({length: s.o.beats}, () => document.createElement('i'))); drawDesk(); $('desk').hidden = false;
+  $('beats').replaceChildren(...Array.from({length: s.o.beats}, () => document.createElement('i'))); drawDesk(); $('desk').hidden = false; $('desk').scrollTop = 0;
   ports(); if (music) say(ear ? '' : 'The app isn’t listening to anything. Press Stop, then start Play with music again.'), $('msg').hidden = !!ear;
   else if (!run.heardPort) say(G.cue ? 'Nothing is coming from Logic yet. Choose anything below to play without it.' : 'Nothing is coming from Logic yet. You can still press the notes below.');
   busy(); tick(); requestAnimationFrame(frame);
   try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
-function tick() { learning(); walking(); if (run) { if (!run.stopAt && !run.live) ahead(); if (run.music && ear && !run.stopAt) run.s.listen(ear, performance.now() / 1000); follow(); } send(); tell(); }
+/* The lights are sent to here, on the worker's steady beat, and never from tick(): Logic's clock calls that too, at any moment. */
+ticker.onmessage = () => { tick(); send(); };
+function tick() { learning(); walking(); if (run) { if (!run.stopAt && !run.live) ahead(); if (run.music && ear && !run.stopAt) run.s.listen(ear, performance.now() / 1000); follow(); } tell(); }
 function ahead() {
   const now = ctx.currentTime - run.t0;
   if (now > run.s.t + 1) { run.t0 += now - run.s.t; }           // the Mac slept: carry on, don't race to catch up
@@ -1492,7 +1513,6 @@ function ahead() {
     for (const h of st.hits) hit(ctx, out, h, Math.max(ctx.currentTime, run.t0 + h.t));
   }
 }
-ticker.onmessage = tick;
 /* Shows what's being heard right now, on the screen and on the lights. */
 function follow() {
   if (run.live && !run.stopAt) {
@@ -1583,7 +1603,10 @@ draw();
    two can't disagree. Each message is one line that ends in * and a check value. */
 const PKEY = 'quale-machine-ports-1', PAD_VERSION = 3;
 const pad = {port: null, writer: null, reader: null, heard: -1e9, version: 0, touch: true, last: '', at: 0, frame: 0, busy: false, working: false, choosing: false, looked: 0, said: -9999};
+/* The touchscreen is put aside while the lights are made steady. Open the page with #touchscreen at the end of its address to use it. */
+const PAD_ON = location.hash === '#touchscreen';
 let known = {}; try { known = JSON.parse(localStorage.getItem(PKEY)) || {}; } catch (e) {}
+$('padBtn').hidden = !PAD_ON;
 const idOf = p => { const i = p.getInfo ? p.getInfo() : {}; return `${i.usbVendorId}:${i.usbProductId}`; };
 function remember(what, p) { known[what] = idOf(p); try { localStorage.setItem(PKEY, JSON.stringify(known)); } catch (e) {} }
 const sum = s => [...s].reduce((a, c) => a ^ c.charCodeAt(0), 0).toString(16).padStart(2, '0');
@@ -1592,7 +1615,13 @@ let sorting = null;
 let sorts = 0;
 function sortPorts() { sorts++; return sorting = (sorting || Promise.resolve()).then(sortOnce).catch(() => {}).finally(() => { sorts--; }); }
 async function sortOnce() {
-  for (const p of await navigator.serial.getPorts()) {
+  const list = await navigator.serial.getPorts();
+  if (!PAD_ON) {   // open the lights' cable by itself only when there's no doubt which one it is
+    const mine = list.filter(p => !known.lights || idOf(p) === known.lights);
+    if (kinds.length && !port && mine.length === 1) await open(mine[0]).catch(() => {});
+    return;
+  }
+  for (const p of list) {
     if (pad.working || pad.choosing) return;
     if (p === port || p === pad.port) continue;
     const id = idOf(p), lights = kinds.length && !port && (!known.lights || id === known.lights);
@@ -1680,7 +1709,7 @@ function drawPad(m) {
     : 'Connected and working. It reconnects by itself from now on.');
 }
 setInterval(async () => {
-  if (pad.working || pad.choosing || !navigator.serial) return;
+  if (!PAD_ON || pad.working || pad.choosing || !navigator.serial) return;
   if (pad.port && pad.heard > 0 && performance.now() - pad.heard > 10000) await closePort();   // it went quiet: start over
   if (known.pad && !pad.port && !sorts && performance.now() - pad.looked > 10000) { pad.looked = performance.now(); sortPorts(); }
   if (!$('pad').hidden && performance.now() - pad.said > 8000) drawPad();
