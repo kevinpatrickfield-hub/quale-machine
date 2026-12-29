@@ -134,7 +134,7 @@ summary{cursor:pointer}
 #draw .dot{position:absolute;width:34px;height:34px;margin:-17px;border-radius:50%;background:#fff}
 #draw p{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:clamp(15px,1.7vw,23px)}
 #draw.off{background:#0e0e0e}#draw.off .line{opacity:.4}#draw.off .dot,#draw.off span,#draw:not(.off) p{display:none}
-#mods{grid-template-columns:1fr 1fr}
+#mods{grid-template-columns:repeat(4,minmax(0,1fr))}
 #picks{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}#picks button{grid-column:span 2}#picks.five button:nth-child(n+4){grid-column:span 3}
 #desk #picks button{display:grid;grid-template-rows:minmax(0,1fr) auto;padding:16px 8px 20px}#picks svg{width:100%;height:100%;max-height:170px;align-self:center}
 #pTempo{grid-template-rows:auto minmax(0,2.4fr) minmax(0,.8fr) auto auto}
@@ -149,11 +149,12 @@ summary{cursor:pointer}
 .cue #play.live #hub{grid-area:ring;place-self:center;text-align:center;pointer-events:none}
 #hub b{display:block;font-weight:600;font-size:clamp(30px,3.8vw,54px);line-height:1;font-variant-numeric:tabular-nums}
 #beats{display:flex;justify-content:center;gap:7px;margin-top:9px}#beats i{width:12px;height:12px;border-radius:50%;background:#444}#beats i.on{background:#fff}
-.cue #play.live #panel:not([hidden]){grid-area:panel;display:grid;grid-template:auto minmax(0,1fr) minmax(0,1.6fr)/minmax(0,1fr);gap:var(--gap);padding:0;align-items:stretch}
+.cue #play.live #panel:not([hidden]){grid-area:panel;display:grid;grid-template:auto auto minmax(0,1fr) minmax(0,1.6fr)/minmax(0,1fr);gap:var(--gap);padding:0;align-items:stretch}
 .cue #play.live .mid{order:0}.cue #play.live #where{height:auto;min-height:1.3em;font-size:clamp(14px,1.4vw,19px);color:#c8c8c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cue #play.live #reset{order:1;background:#fff;color:#000;font-weight:600}.cue #play.live #reset:disabled{background:#1d1d1d;color:#c8c8c8;opacity:1;font-weight:500}
 .cue #play.live #stop{order:2;width:auto;height:auto;background:#000;box-shadow:inset 0 0 0 5px #fff;font-size:clamp(26px,3.2vw,46px);font-weight:600}.cue #play.live #stop small{font-size:15px;font-weight:500}
-body:not(.cue) #reset,#play:not(.live) #reset{display:none}
+#bright{order:0;display:grid;grid-template-columns:auto minmax(40px,1fr) 3em;gap:10px;align-items:center;min-height:34px;font-size:clamp(14px,1.4vw,19px)}#bright output{text-align:right}
+body:not(.cue) #reset,#play:not(.live) #reset,body:not(.cue) #bright,#play:not(.live) #bright{display:none}
 #home{position:absolute;top:20px;right:24px;transition:opacity .6s}#play.idle:not(.live) #home{opacity:0}
 .cue #play.live #home{grid-area:home;background:#000;border:0;box-shadow:inset 0 0 0 2px #6b6b6b;border-radius:14px;color:#fff;font:inherit;font-size:clamp(15px,1.5vw,21px);min-height:46px;opacity:1}
 </style>
@@ -357,6 +358,7 @@ body:not(.cue) #reset,#play:not(.live) #reset{display:none}
         <button id="faster" aria-label="Faster">+</button>
       </div>
     </div>
+    <label id="bright"><span>Brightness</span><input type="range" id="dBright" min="10" max="100" step="5"><output id="dBrightO"></output></label>
     <button id="reset">Back to steady</button>
     <button id="stop">Stop<small>space bar</small></button>
   </div>
@@ -545,10 +547,11 @@ const ownAt = (x, o) => {
   const k = 100 * Math.max(1, (o.up + o.hold + o.down) / 100), u = o.up / k, h = u + o.hold / k, d = h + o.down / k;
   return x < u ? ss(0, u, x) : x <= h ? 1 : 1 - ss(h, d + 1e-6, x);
 };
-const LOGIC = {cue: false, hues: PALETTES.Rainbow, square: 40, squareOn: 50, punch: 0, up: 20, hold: 10, down: 50, port: '', count: 6, beats: 4, rest: 'dark', late: 0, bpm: 90};
+const DIPS = {45: 'gently', 70: 'halfway', 100: 'to dark'};   // how far a wave dims the lights, in percent
+const LOGIC = {cue: false, bright: 70, dip: 45, hues: PALETTES.Rainbow, square: 40, squareOn: 50, punch: 0, up: 20, hold: 10, down: 50, port: '', count: 6, beats: 4, rest: 'dark', late: 0, bpm: 90};
 function cleanLogic(o) {
   o = o && typeof o === 'object' ? o : {};
-  return {cue: o.cue === true, lateM: clamp(num(o.lateM, 0), -200, 200), hues: PALETTES.Rainbow.map((h, i) => clamp(num(Array.isArray(o.hues) ? o.hues[i] : undefined, h), HUE_MIN, HUE_MAX)), port: typeof o.port === 'string' ? o.port : '', count: clamp(Math.round(num(o.count, 6)), 1, 24), beats: clamp(Math.round(num(o.beats, 4)), 2, 12), rest: o.rest === 'glow' ? 'glow' : 'dark', screen: o.screen === 'fill' ? 'fill' : 'circle',
+  return {cue: o.cue === true, bright: clamp(num(o.bright, 70), 10, 100), dip: o.dip in DIPS ? +o.dip : 45, lateM: clamp(num(o.lateM, 0), -200, 200), hues: PALETTES.Rainbow.map((h, i) => clamp(num(Array.isArray(o.hues) ? o.hues[i] : undefined, h), HUE_MIN, HUE_MAX)), port: typeof o.port === 'string' ? o.port : '', count: clamp(Math.round(num(o.count, 6)), 1, 24), beats: clamp(Math.round(num(o.beats, 4)), 2, 12), rest: o.rest === 'glow' ? 'glow' : 'dark', screen: o.screen === 'fill' ? 'fill' : 'circle',
     late: clamp(num(o.late, 0), -200, 200), square: clamp(num(o.square, 40), 0, 100), squareOn: clamp(num(o.squareOn, 50), 15, 80), punch: clamp(num(o.punch, 0), 0, 100), up: clamp(num(o.up, 20), 0, 90), hold: clamp(num(o.hold, 10), 3, 90), down: clamp(num(o.down, 50), 3, 97), bpm: clamp(num(o.bpm, 90), 30, 220)};
 }
 const isColor = n => COLOR_NOTES.includes(n) || n === DRIFT, isMove = n => n in MOVES, isPick = n => n in PICKS;
@@ -587,7 +590,7 @@ class Show {
     this.clock = new Clock(this.o.bpm); this.notes = new Map(); this.order = 0; this.queue = [];
     this.t = null; this.zero = 0; this.now = -1e9; this.pulse = null; this.D = 1; this.on = false; this.stopping = Infinity; this.ticking = false; this.cued = -1e9;
     const rest = this.o.rest === 'glow' || this.steady ? GLOW : 0;
-    this.rest = rest; this.guard = new Guard(rest); this.hue = 215; this.want = 215; this.goal = 215; this.p = {sharp: false};
+    this.rest = rest; this.guard = new Guard(rest); this.hue = 215; this.want = 215; this.goal = 215; this.p = {sharp: false}; this.blend = null;
     this.level = rest; this.black = 9;
     const n = this.o.count; this.target = Array(n).fill(1); this.m = Array(n).fill(1); this.each = this.m.map(() => new Guard(rest)); this.levels = Array(n).fill(rest);
     this.room = {down: false, top: rest * rest, low: 0, fell: -9, last: -9}; this.fade = 0.2; this.gap = 1.5; this.eased = -9; this.pick = 'all'; this.turn = 0; this.lucky = 0; this.due = false; this.moved = -9; this.cycle = null; this.swap = -9; this.bars = 1; this.drift = 1; this.text = 'Waiting for Logic';
@@ -676,7 +679,7 @@ class Show {
       this.goal = clamp(g, lo, hi);
     } else if (color !== null) this.goal = this.o.hues[COLOR_NOTES.indexOf(color)];
     else if (this.o.cue && this.on) this.goal = this.o.hues[1];   // no color chosen yet
-    const goal = this.goal, red = Math.min(goal, this.hue) < SHARP_RED, hard = HARD(move) && !red;
+    const goal = this.goal, red = Math.min(goal, this.hue, this.blend ? this.blend.to : 999) < SHARP_RED, hard = HARD(move) && !red;
     this.p.sharp = hard;
 
     // the shape of the light
@@ -698,7 +701,7 @@ class Show {
       const len = this.bars * bar; x = ((beat / len) % 1 + 1) % 1; const long = this.bars * sec, cycle = Math.floor(beat / len); into = x * long;
       if (cycle !== this.cycle) { if (move !== 'follow' && cycle > 0) this.due = true; this.cycle = cycle; }
       const pulse = `${move} ${hard} ${Math.floor(beat / len)} ${goal}`;     // how deep each pulse goes is settled as it starts
-      if (pulse !== this.pulse) { this.pulse = pulse; this.D = (hard ? 1 : depthFor(Math.min(this.clock.bpm, MAX_BPM), goal)) * this.dark; }
+      if (pulse !== this.pulse) { this.pulse = pulse; this.D = (hard ? 1 : depthFor(Math.min(this.clock.bpm, MAX_BPM), goal)) * this.dark * (this.o.cue ? this.o.dip / 100 : 1); }
       const D = this.D, up = v => this.has(FLIP) ? 1 - v : v;   // how high the wave is, or the same wave upside down
       if (move === 'pulse') { want = 1 - D * (1 - up(x < 0.92 ? 0.5 + 0.5 * Math.cos(Math.PI * x / 0.92) : 0)); most = 1 / clamp(0.12 * long, every ? 0.05 : 0.17, 0.3); }
       else if (move === 'sine') { want = 1 - D * (1 - up(swell(x, 0.5))); most = 14; }
@@ -712,20 +715,23 @@ class Show {
       if (red) most = Math.min(most, 6);
       if (this.has(HALF) && !this.steady) want *= 0.5;
       if (beat < 0) want = this.level;
-      this.fade = clamp((long - this.gap) * 0.7, 0.06, 0.2);
+      this.fade = clamp((long - this.gap) * 0.7, 0.06, this.o.cue ? 0.6 : 0.2);   // how long lights that take turns need to hand over
     }
     if (this.on && [...this.notes.values()].every(v => v.end < Infinity)) want = Math.min(want, this.level);   // the loop may be over: start nothing new
     this.x = x;
 
     /* Color. It drifts while the light is on, and changes at once only while the light is dark.
-       So a new color on a lit light dips through dark first. Red and blue stay 3 seconds apart. */
+       So a new color on a lit light dips through dark first, except on Steady and whenever Logic only gives the beat: there one color fades out
+       as the next fades in, and the level carries on as it was. A new choice waits for that to finish. Red and blue stay 3 seconds apart. */
     const gap = Math.abs(goal - this.hue), cross = (goal < 30 && this.hue > 180) || (goal > 180 && this.hue < 30);
     const room = Math.max(this.level, ...this.levels);
     this.black = room < 0.03 ? this.black + dt : 0;
-    this.waiting = cross && t - this.swap < 3 && this.black < 3;
+    this.waiting = !this.blend && cross && t - this.swap < 3 && this.black < 3;
     if (this.waiting) { /* keeps the color it has */ }
-    else if (room < 0.03) { if (gap > 20) this.swap = t; this.hue = goal; }
+    else if (room < 0.03) { if (gap > 20) this.swap = t; this.hue = goal; this.blend = null; }
+    else if (this.blend) { const b = this.blend; b.k = Math.min(1, b.k + dt / b.long); if (b.k >= 1) { this.hue = b.to; this.swap = t; this.blend = null; } }
     else if (gap <= 20 || this.steady) this.hue += clamp(goal - this.hue, -8 * dt, 8 * dt);
+    else if (this.on && (move === 'steady' || this.o.cue && move !== 'follow')) this.blend = {to: goal, k: 0, long: cross ? 4 : 2};
     else if (this.on) { want = 0; most = 6; }
     this.level = this.guard.move(want, most * dt, t, this.gap);
     this.choose(dt, into, room < 0.03);
@@ -773,7 +779,7 @@ class Show {
     const c = this.using('color', isColor);
     this.text = !this.on ? (this.ticking ? 'Hearing Logic, waiting for a note' : 'Waiting for Logic')
       : `${c === DRIFT ? 'Drifting' : c === null && !this.o.cue ? 'Same color' : hueName(this.goal)}, ${{sine: 'sine', pulse: 'falling saw', rise: 'rising saw', square: 'square', sharp: 'punch', own: 'my wave', breath: 'breath', steady: 'steady', follow: 'following the notes'}[this.move]}${this.has(FLIP) ? ', inverted' : ''}${this.pick && this.pick !== 'all' ? ', ' + (this.pick[0] === '#' ? 'chosen lights' : Object.values(PICKS).find(p => p[1] === this.pick)[0].toLowerCase()) : ''}${this.quick === 2 ? ', on 2 and 4' : this.gap < 1.5 ? ', every beat' : ''}`;
-    return {level: this.level, levels: this.levels, hue: this.hue, T: this.clock.bpm, text: this.text, on: this.on};
+    return {level: this.level, levels: this.levels, hue: this.blend ? [this.hue, this.blend.to, ss(0, 1, this.blend.k)] : this.hue, T: this.clock.bpm, text: this.text, on: this.on};
   }
 }
 
@@ -952,7 +958,9 @@ class Ear {
 
 <script id="app">
 const $ = id => document.getElementById(id);
+/* A color is a hue, or two hues and how far the light is from the first to the second. */
 const rgb = (h, level = 1) => {
+  if (Array.isArray(h)) { const [a, b] = [h[0], h[1]].map(x => rgb(x).match(/\d+/g).map(v => (v / 255) ** 2.2)); return `rgb(${a.map((v, i) => Math.round(255 * mix(v, b[i], h[2]) ** (1 / 2.2) * level)).join(',')})`; }
   const s = 0.78, l = 0.55, a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
   return `rgb(${[f(0), f(8), f(4)].map(v => Math.round(255 * v * level)).join(',')})`;
 };
@@ -1087,7 +1095,7 @@ function hit(c, to, h, when, key = P.key) {
    Only channels learned as a color or the dimmer are ever raised. Everything else stays at 0. */
 const LKEY = 'quale-machine-lights-1', ROLES = ['red', 'green', 'blue', 'amber', 'white', 'dimmer', 'off'];
 const TRIMS = {bright: ['Brightness', 10, 100, 70], floor: ['Lowest glow', 0, 25, 0], red: ['Red', 20, 100, 100], green: ['Green', 20, 100, 100], blue: ['Blue', 20, 100, 100], amber: ['Amber in the gold', 0, 100, 50]};
-let walk = null, port = null, writer = null, sending = false, lastSend = 0, kinds = [], cur = 0, learn = null;
+let walk = null, port = null, writer = null, sending = false, sentAt = 0, lastSend = 0, kinds = [], cur = 0, learn = null;
 const dmx = new Uint8Array(513);
 /* On many lights the dimmer's channel flashes by itself when it's set above about half. So it never goes higher than setup went
    while the light was being learned, where it was seen to hold still. */
@@ -1115,15 +1123,19 @@ const saveKinds = () => { try { localStorage.setItem(LKEY, JSON.stringify(kinds)
 /* Sets every kind of light to one color. White is never used, so the colors stay full. */
 function lamps(hue, room, levels) {   // levels: one for each light, when each has its own address
   dmx.fill(0);
-  const c = rgb(hue).match(/\d+/g).map(x => Math.pow(x / 255, 2.2)), gold = ss(15, 40, hue) * (1 - ss(55, 80, hue));
+  const two = Array.isArray(hue) ? hue : [hue, hue, 0], color = (hue, k) => {   // how much of each color of light makes this hue, on this kind of light
+    const c = rgb(hue).match(/\d+/g).map(x => Math.pow(x / 255, 2.2)), v = {red: c[0] * k.red / 100, green: c[1] * k.green / 100, blue: c[2] * k.blue / 100}, m = Math.max(...Object.values(v));
+    if (run && run.s.p.sharp) v.green = Math.max(v.green, 0.27 * v.red);   // keeps sharp flashes out of deep red, whatever the sliders say
+    for (const x in v) v[x] /= m;
+    v.amber = ss(15, 40, hue) * (1 - ss(55, 80, hue)) * k.amber / 100;
+    return v;
+  };
   for (const [n, k] of kinds.entries()) {
     const level = levels && kinds.length > 1 ? levels[n % levels.length] : room; if (level < 0.03) continue;   // off means every channel at 0, so nothing is left glowing
     // the level is squared, because half the power still looks quite bright
     const top = mix(k.floor / 100, 1, level * level) * k.bright / 100, dim = k.roles.includes('dimmer');
-    const v = {red: c[0] * k.red / 100, green: c[1] * k.green / 100, blue: c[2] * k.blue / 100}, m = Math.max(...Object.values(v));
-    if (run && run.s.p.sharp) v.green = Math.max(v.green, 0.27 * v.red);   // keeps sharp flashes out of deep red, whatever the sliders say
-    for (const x in v) v[x] /= m;
-    v.amber = gold * k.amber / 100;
+    const v = color(two[0], k), w = two[2] ? color(two[1], k) : v;
+    for (const x in v) v[x] = mix(v[x], w[x], two[2]);   // one goes down as the other comes up, so nothing brightens or dims on the way
     k.roles.forEach((role, i) => {
       if (role === 'dimmer') dmx[k.addr + i] = Math.round(SEEN * top);
       else if (role in v) dmx[k.addr + i] = Math.round(255 * v[role] * (dim ? 1 : top));
@@ -1139,28 +1151,33 @@ function light(hue, level, levels) {
   if (levels) [...$('ring').children].forEach((d, i) => d.style.background = rgb(hue, levels[i]));
   if (!learn && !walk) lamps(hue, level, levels);
 }
+let retry = 0, fails = 0;
 async function send() {
+  const at = performance.now();
+  if (writer && sending && at - sentAt > 2000) { sending = false; lost(); }   // the cable took a message and never finished it
+  if (!port && kinds.length && fails && fails < 20 && at > retry && !learn && !pad.choosing) { retry = at + 3000; fails++; sortPorts(); }   // it stopped answering but may still be plugged in
   if (!writer || sending) return;
   const n = Math.max(96, ...kinds.map(k => k.addr + 16), learn ? learn.addr + 16 : 0) + 1, size = Math.min(513, n);
   if (performance.now() - lastSend < size * 0.044 + 15) return;   // let the last message finish first: the pause that starts a new one would cut it short, and lights flicker
-  sending = true;
+  sending = true; sentAt = performance.now(); const mine = writer, to = port;   // each time the cable opens it gets a new writer
   try {
-    await port.setSignals({break: true}); await port.setSignals({break: false});
-    lastSend = performance.now(); await writer.write(dmx.slice(0, size));
-  } catch (e) { lost(); }
-  sending = false;
+    await to.setSignals({break: true}); await to.setSignals({break: false}); if (writer !== mine) return;
+    lastSend = performance.now(); await mine.write(dmx.slice(0, size)); if (writer === mine) fails = 0;
+  } catch (e) { if (writer === mine) lost(); }
+  if (writer === mine) sending = false;
 }
 function lost() {
   if (!port) return;
-  const p = port; port = null; try { writer.releaseLock(); } catch (e) {} writer = null; p.close().catch(() => {});
-  if (run && !run.stopAt) { $('msg').textContent = 'The lights have lost their cable. The drums and the screen carry on. Plug it back in to reconnect.'; $('msg').hidden = false; }
+  const p = port, w = writer; port = writer = null; sending = false; fails = Math.max(1, fails); retry = performance.now() + 1500;
+  w.abort && w.abort().catch(() => {}); try { w.releaseLock(); } catch (e) {} p.close().catch(() => {});
+  if (run && !run.stopAt) { $('msg').textContent = 'The lights stopped answering. The app keeps trying to reach them. If this stays, unplug their cable and plug it back in.'; $('msg').hidden = false; }
   if (!$('lights').hidden) $('lightErr').textContent = learn ? 'The cable came out. Plug it in and start again.' : 'The cable is out. Plug it back in to go on.';
   if (learn) { learn = null; page('L1'); }
   lightLabel();
 }
 async function open(p) {
   await p.open({baudRate: 250000, dataBits: 8, stopBits: 2, parity: 'none', bufferSize: 1024});
-  port = p; writer = p.writable.getWriter(); dmx.fill(0);
+  port = p; writer = p.writable.getWriter(); sending = false; dmx.fill(0);
   if (!run) glow();
   if (run && !run.stopAt) $('msg').hidden = true;
   $('lightErr').textContent = ''; lightLabel();
@@ -1360,7 +1377,7 @@ function drawDesk() {
   $('swatches').className = two ? 'set two' : 'set';
   $('swatches').replaceChildren(...(two ? [COLOR_NOTES[0], COLOR_NOTES[6]] : COLOR_NOTES).map(n => { const e = b('color', n, ''); e.className = 'hue'; e.style.setProperty('--c', rgb(hueOf(n))); e.title = hueName(hueOf(n)); e.setAttribute('aria-label', e.title); return e; }), b('color', DRIFT, stripe(G.hues) + 'Slow drift'));
   $('waves').replaceChildren(...[59, 57, 50, 55, 72].map(n => b('shape', n, '')));
-  $('mods').replaceChildren(turn('flip', FLIP, 'Invert'), turn('half', HALF, 'Half as bright'));
+  $('mods').replaceChildren(turn('flip', FLIP, 'Invert'), ...Object.entries(DIPS).map(([n, name]) => b('dip', n, `Dims ${name}`, () => { G.dip = +n; saveG(); if (run && run.live) run.s.o.dip = G.dip; showDesk(); })));
   const order = [60, 62, 64, 69, 71, 63].filter(n => lights() > 4 || n !== 63);   // with 4 lights, Every other and Pairs are the same
   $('picks').className = order.length === 5 ? 'set five' : 'set'; $('picks').replaceChildren(...order.map(n => b('lights', n, pattern(PICKS[n][1], lights()) + `<span>${PICK_SET[n]}</span>`)));
   $('rates').replaceChildren(b('beat', 0, 'On the 1'), b('beat', BACK, '2 and 4'), b('beat', EVERY, 'Every beat'), b('beat', SLOWER, 'Every 2 bars'));
@@ -1376,13 +1393,14 @@ function drawDesk() {
 function showDesk() {
   const s = playing_() ? run.s : null, on = !!s && s.on, now = k => s && s.hand[k] !== undefined ? s.hand[k] : FIRST[k];
   const bpm = s && (s.ticking || on) ? Math.round(s.clock.bpm) : 0;
-  const key = [tab, on, bpm, music, G.hues, G.up, G.hold, G.down, G[lateOf()], lights(), ...Object.keys(FIRST).flatMap(k => [chose(k), now(k)])].join(); if (key === seen) return; seen = key;
+  const key = [tab, on, bpm, music, G.hues, G.up, G.hold, G.down, G.bright, G.dip, G[lateOf()], lights(), ...Object.keys(FIRST).flatMap(k => [chose(k), now(k)])].join(); if (key === seen) return; seen = key;
   const name = Object.keys(PALETTES).find(k => PALETTES[k].join() === G.hues.join()), hue = hueOf(chose('color')), c = rgb(hue === null ? G.hues[1] : hue);
   $('desk').style.setProperty('--c', c);
   for (const t of TABS) $('p' + t).hidden = t !== tab;
   // white is on, and an outline is waiting for the next 1
   $('desk').querySelectorAll('[data-k]').forEach(e => {
     const k = e.dataset.k, n = +e.dataset.n; if (k === 'tab' || k === 'one') return;
+    if (k === 'dip') { e.classList.toggle('on', n === G.dip); e.setAttribute('aria-pressed', n === G.dip); return; }
     const is = v => k === 'color' && hue !== null && n !== DRIFT ? v !== DRIFT && hueOf(v) === hueOf(n) : v === n;
     const mask = v => v > SET ? (v - SET >> n & 1) === 1 : v === 60, want = k === 'palette' ? e.dataset.n === name : k === 'lamp' ? mask(chose('lights')) : is(chose(k)), done = !on || k === 'palette' || (k === 'lamp' ? mask(now('lights')) : is(now(k)));
     e.classList.toggle('on', want && done); e.classList.toggle('soon', want && !done); e.setAttribute('aria-pressed', want);
@@ -1396,6 +1414,7 @@ function showDesk() {
   const own = chose('shape') === 72, [a, h, d] = corners(), flip = !!chose('flip'); $('draw').classList.toggle('off', !own);
   $('draw').innerHTML = `<div class="in">${[0, 1, 2, 3, 4].map(i => `<div class="bar_" style="left:${i * 25}%">${i < 4 ? `<span>${i + 1}</span>` : ''}</div>`).join('')}${line(72)}${[a, h, d].map((x, i) => `<div class="dot" style="left:${x}%;top:${(i < 2) !== flip ? 0 : 100}%"></div>`).join('')}</div><p>Click here to draw your own</p>`;
   $('dHue').disabled = hue === null; $('dHueO').value = hue === null ? '' : hueName(hue); if (hue !== null) $('dHue').value = hue;
+  $('dBright').value = G.bright; $('dBrightO').value = G.bright + '%';
   const late = G[lateOf()]; $('dLate').value = late; $('dLateO').value = late ? `${Math.abs(late)} ms` : 'together';
   $('hubBpm').textContent = $('bigBpm').textContent = bpm || '–'; $('bpmSay').textContent = !bpm ? music ? 'Finding the beat' : 'No tempo yet' : music ? 'BPM, heard in the music' : s.ticking ? 'BPM, set by Logic' : 'BPM, until Logic plays';
   $('stillSay').hidden = chose('shape') !== 59; $('reset').disabled = isPlain(); $('reset').textContent = !isPlain() ? 'Back to steady' : 'Steady light';
@@ -1416,6 +1435,7 @@ $('draw').onpointerup = $('draw').onpointercancel = () => { held = -1; };
 const setHues = (h, later) => { G.hues = h; saveG(); delete hand.hues; if (run && run.live && !later) run.s.o.hues = G.hues; drawKeys(); };
 $('lHue').style.background = `linear-gradient(90deg,${Array.from({length: 25}, (_, i) => rgb(mix(HUE_MIN, HUE_MAX, i / 24))).join(',')})`;
 $('dHue').oninput = e => { const j = COLOR_NOTES.indexOf(chose('color')); if (j >= 0) { const was = G.hues[j]; setHues(G.hues.map(h => h === was ? +e.target.value : h)); } };
+$('dBright').oninput = e => { G.bright = +e.target.value; saveG(); showDesk(); };
 $('dLate').oninput = e => { const v = G[lateOf()] = +e.target.value; saveG(); if (run && run.live) run.s.o.late = v; showDesk(); };
 $('dHue').style.background = $('lHue').style.background;
 $('lHue').oninput = e => setHues(G.hues.map((h, i) => i === picked ? +e.target.value : h));
@@ -1567,7 +1587,7 @@ async function startLive(steady) {
   const s = new Show(music ? {...G, cue: true, beats: 4, late: G.lateM, count: lights()} : {...G, count: lights()}, P, {steady, hand});
   $('ring').replaceChildren(...s.levels.map((_, i) => { const d = document.createElement('i'), a = i / s.levels.length * 2 * Math.PI; d.style.left = 50 + 44 * Math.sin(a) + '%'; d.style.top = 50 - 44 * Math.cos(a) + '%';
     if (s.o.cue) { const [x, y] = spot(i, s.levels.length), far = s.levels.length > 8 ? 39 : 34; d.style.left = 50 + far * x + '%'; d.style.top = 50 + far * y + '%'; } d.textContent = i + 1; return d; }));
-  run = {s, steady, live: true, music, shown: s.out(), stopAt: 0, heardPort: false};
+  run = {s, steady, live: true, music, shown: s.out(), stopAt: 0, heardPort: false, dim: G.bright / 100, dimT: performance.now() / 1000};
   $('setup').hidden = true; $('play').hidden = false; $('msg').hidden = true;
   $('stop').innerHTML = 'Stop<small>space bar</small>';
   { const n = s.levels.length; $('ring').style.setProperty('--lamp', `calc(${n > 12 ? 0.1 : n > 8 ? 0.16 : n > 4 ? 0.23 : 0.31} * var(--round))`); }
@@ -1591,7 +1611,12 @@ function ahead() {
 /* Shows what's being heard right now, on the screen and on the lights. */
 function follow() {
   if (run.live && !run.stopAt) {
-    run.shown = run.s.step(performance.now() / 1000); light(run.shown.hue, run.shown.level, run.shown.levels);
+    run.shown = run.s.step(performance.now() / 1000);
+    if (run.s.o.cue) {   // the brightness slider, never faster than half its range in a second. The root, because the lights square the level
+      const t = performance.now() / 1000; run.dim += clamp(G.bright / 100 - run.dim, -0.5 * Math.min(0.1, t - run.dimT), 0.5 * Math.min(0.1, t - run.dimT)); run.dimT = t;
+      const k = Math.sqrt(run.dim); run.shown = {...run.shown, level: run.shown.level * k, levels: run.shown.levels.map(v => v * k)};
+    }
+    light(run.shown.hue, run.shown.level, run.shown.levels);
   } else if (!run.stopAt) {
     const heard = ctx.currentTime - (ctx.outputLatency || 0) - run.t0;
     while (run.q.length && run.q[0].t <= heard) run.shown = run.q.shift();
@@ -1780,7 +1805,7 @@ function tell(soon) {
   let out = '';
   if (state !== pad.last || t - pad.frame > 500) { out += `${state}*${sum(state)}\n`; pad.last = state; pad.frame = t; }
   const beat = s && s.on ? ((Math.floor(s.clock.at(t / 1000) - s.zero) % s.o.beats) + s.o.beats) % s.o.beats : 255;
-  const row = `L,${beat},${s && s.on ? Math.round(s.x * 255) : 255},${Math.round(a.hue)},${Array.from({length: n}, (_, i) => Math.round(255 * clamp(a.levels && i in a.levels ? a.levels[i] : a.level, 0, 1)).toString(16).padStart(2, '0')).join('')}`;
+  const row = `L,${beat},${s && s.on ? Math.round(s.x * 255) : 255},${Math.round(Array.isArray(a.hue) ? a.hue[a.hue[2] < 0.5 ? 0 : 1] : a.hue)},${Array.from({length: n}, (_, i) => Math.round(255 * clamp(a.levels && i in a.levels ? a.levels[i] : a.level, 0, 1)).toString(16).padStart(2, '0')).join('')}`;
   out += `${row}*${sum(row)}\n`; pad.at = t; pad.busy = true;
   pad.writer.write(new TextEncoder().encode(out)).catch(() => {}).finally(() => { pad.busy = false; });
 }
