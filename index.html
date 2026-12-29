@@ -1093,10 +1093,18 @@ const dmx = new Uint8Array(513);
    while the light was being learned, where it was seen to hold still. */
 const SEEN = 130;
 try { kinds = [].concat(JSON.parse(localStorage.getItem(LKEY)) || []).map(cleanKind).filter(Boolean); } catch (e) {}
+/* One channel for each color. A light's color-program channel can show a plain green while it's being learned, and then start changing
+   color by itself at other levels. The real red, green and blue sit side by side, so the closest three are kept and the rest stay at 0. */
+function single(roles) {
+  const at = c => roles.flatMap((x, i) => x === c ? [i] : []); let best = null;
+  for (const r of at('red')) for (const g of at('green')) for (const b of at('blue')) { const d = Math.max(r, g, b) - Math.min(r, g, b); if (!best || d < best.d) best = {d, red: r, green: g, blue: b}; }
+  roles.forEach((x, i) => { if (x !== 'off' && i !== (x in best ? best[x] : roles.indexOf(x))) roles[i] = 'off'; });
+}
 function cleanKind(m) {
   if (!m || !Array.isArray(m.roles)) return null;
   const roles = m.roles.slice(0, 16).map(x => ROLES.includes(x) ? x : 'off');
   if (!['red', 'green', 'blue'].every(c => roles.includes(c))) return null;
+  single(roles);
   const k = {addr: Math.round(clamp(num(m.addr, 1), 1, 497)), roles};
   for (const t in TRIMS) k[t] = clamp(num(m[t], TRIMS[t][3]), TRIMS[t][1], TRIMS[t][2]);
   if (m.steady !== true && roles.includes('dimmer')) k.bright = Math.min(100, Math.round(k.bright * 255 / SEEN));   // saved before the limit: as bright as the limit allows
