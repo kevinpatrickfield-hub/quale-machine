@@ -111,6 +111,7 @@ summary{cursor:pointer}
 .page{display:grid;gap:var(--gap);min-height:0;min-width:0}
 .set{display:grid;gap:var(--gap);min-height:0}
 #pColor{grid-template-rows:minmax(0,1.35fr) minmax(0,3fr) minmax(44px,.5fr) auto}
+#pSequence{grid-template-rows:minmax(0,4fr) minmax(48px,.8fr) minmax(48px,.8fr)}.opts{display:grid;grid-template-columns:5.2em repeat(4,minmax(0,1fr));gap:var(--gap);font-size:clamp(14px,1.4vw,19px)}#eachs{grid-template-columns:5.2em 1fr 1fr}.opts span{align-self:center}#desk .opts button{font-size:clamp(13px,1.35vw,19px)}
 #cyc{display:grid;grid-template-columns:auto 1.1fr 1.3fr repeat(3,1fr);gap:var(--gap);align-items:stretch;font-size:clamp(14px,1.4vw,19px)}#cyc span{align-self:center}#desk #cyc button{font-size:clamp(13px,1.35vw,19px)}
 #palettes{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
 #desk #palettes button{font-size:clamp(13px,1.35vw,19px)}
@@ -344,7 +345,7 @@ body:not(.cue) #bright{position:fixed;top:78px;right:24px;width:min(300px,24vw);
       <div id="cyc"><span>Change color</span></div>
       <label class="f"><span>Change this color</span><input type="range" id="dHue" min="8" max="300" step="1"><output id="dHueO"></output></label></div>
     <div class="page" id="pWave"><div class="set" id="waves"></div><div id="draw"></div><div class="set" id="mods"></div></div>
-    <div class="page" id="pSequence"><div class="set" id="picks"></div></div>
+    <div class="page" id="pSequence"><div class="set" id="picks"></div><div class="opts" id="speeds"><span>Move on</span></div><div class="opts" id="eachs"><span>Colors</span></div></div>
     <div class="page" id="pTempo"><div id="tempoTop"><b id="bigBpm"></b><span id="bpmSay"></span><input type="range" id="dBpm" min="40" max="180" step="1" aria-label="Tempo" hidden></div><div class="set" id="rates"></div><div class="set" id="fixes"></div>
       <p class="say"><span id="stillSay">A steady light holds still, so choose a wave to see these. </span><span id="wrongSay">If the lights land on the wrong beat, press This is the 1 as a bar starts.</span><span id="tapSay"> If the tempo is wrong, tap the beat four times or more.</span></p>
       <label class="f"><span>Light earlier or later</span><input type="range" id="dLate" min="-200" max="200" step="5"><output id="dLateO"></output></label></div>
@@ -598,9 +599,9 @@ class Show {
     this.clock = new Clock(this.o.bpm); this.notes = new Map(); this.order = 0; this.queue = [];
     this.t = null; this.zero = 0; this.now = -1e9; this.pulse = null; this.D = 1; this.on = false; this.stopping = Infinity; this.ticking = false; this.cued = -1e9;
     const rest = this.o.rest === 'glow' || this.steady ? GLOW : 0;
-    this.rest = rest; this.guard = new Guard(rest); this.hue = 215; this.want = 215; this.goal = 215; this.p = {sharp: false}; this.blend = null; this.held = 0; this.lead = 0; this.calm = -9;
+    this.rest = rest; this.guard = new Guard(rest); this.hue = 215; this.want = 215; this.goal = 215; this.p = {sharp: false}; this.blend = null; this.held = 0; this.lead = 0; this.calm = -9; this.rolling = 0; this.stepped = null; this.sets = [[], []]; this.any = 0;
     this.level = rest; this.black = 9;
-    const n = this.o.count; this.target = Array(n).fill(1); this.m = Array(n).fill(1); this.each = this.m.map(() => new Guard(rest)); this.levels = Array(n).fill(rest);
+    const n = this.o.count; this.target = Array(n).fill(1); this.m = Array(n).fill(1); this.each = this.m.map(() => new Guard(rest)); this.levels = this.plain = Array(n).fill(rest);
     this.room = {down: false, top: rest * rest, low: 0, fell: -9, last: -9}; this.fade = 0.2; this.gap = 1.5; this.eased = -9; this.pick = 'all'; this.turn = 0; this.lucky = 0; this.due = false; this.moved = -9; this.cycle = null; this.swap = -9; this.bars = 1; this.drift = 1; this.text = 'Waiting for Logic';
   }
   /* What is playing: the choice made by touch, or else Logic's latest note. */
@@ -611,7 +612,7 @@ class Show {
     const n = this.on ? Math.floor((this.clock.at(t - this.after + this.lead) - this.zero) / this.o.beats + 1e-3) : null;
     if (n !== null && n === this.count4) return;
     if (n === null || this.next.color !== this.hand.color || this.next.cycle !== this.hand.cycle) this.held = 0;   // the bars this color has been on
-    else if (this.next.cycle && ++this.held >= this.next.cycle) {   // on to the next color of the palette
+    else if ((this.next.cycle || this.next.each && !this.next.speed) && ++this.held >= (this.next.cycle || 1)) {   // on to the next color of the palette
       let i = COLOR_NOTES.indexOf(this.next.color || COLOR_NOTES[1]); const h = this.o.hues, was = h[i], many = h.length; do i = (i + 1) % many; while (h[i] === was && new Set(h).size > 1);
       this.next.color = COLOR_NOTES[i]; this.held = 0;
     }
@@ -753,6 +754,37 @@ class Show {
     else if (this.on) { want = 0; most = 6; }
     this.level = this.guard.move(want, most * dt, t, this.gap);
     this.choose(dt, into, room < 0.03);
+    this.roll(dt);
+  }
+  /* Lights that take turns faster than once a bar. Each step hands the light over to the next set, shaped by the wave, with the room's
+     total held even at every moment, so what moves across the room is a light and not a flash. At most 5 steps a second, so no light dims more
+     than 2.5 times a second, and 3 when all of them change color together. With a new color each time, each light keeps its color until its
+     next turn. Deep red plays as orange here, because red and blue would come too close together. */
+  roll(dt) {
+    const n = this.o.count, on = this.on && this.o.cue && !this.steady && !!this.hand.speed, k = this.using('lights', isPick), pick = k === null ? 'all' : pickOf(k), main = this.blend ? this.blend.k < 0.5 ? this.hue : this.blend.to : this.hue;
+    if (!this.tint) this.tint = Array.from({length: n}, () => ({from: null, to: null, k: 1}));   // null is the color of the whole room
+    this.rolling = clamp(this.rolling + (on ? 1 : -1) * 2.5 * dt, 0, 1);
+    if (on) {
+      const beat = 60 / this.clock.bpm, still = pick === 'all' || pick[0] === '#'; let len = this.hand.speed; while (len * beat < (still ? 1 / 3 : 0.2) - 1e-3) len *= 2;
+      const sec = len * beat, move = this.move, rise = Math.min(0.6 * sec, {sharp: 0.05, pulse: 0.06, own: 0.3, breath: 0.6}[move] || 0.18), at = (this.now - this.zero + rise / 2 / beat) / len, j = Math.floor(at), x = (at - j) * sec;
+      if (j !== this.stepped) {
+        if (this.stepped === null) this.sets[1] = Array(n).fill(1);
+        this.stepped = j; if (n > 1) this.any = (this.any + 1 + Math.floor(Math.random() * (n - 1))) % n;
+        this.sets = [this.sets[1], chosen(pick, ((j % 5040) + 5040) % 5040, n, this.any)];
+        const h = this.o.hues, i = Math.max(0, COLOR_NOTES.indexOf(this.hand.color === undefined ? COLOR_NOTES[1] : this.hand.color)), list = [...new Set([...h.slice(i), ...h.slice(0, i)].map(v => Math.max(30, v)))];
+        const [old, fresh] = this.sets; this.lit = fresh.map((v, q) => this.has(FLIP) && !still ? old[q] && !v : v);   // the ones about to brighten
+        this.lit.forEach((v, q) => { if (v) { const c = this.tint[q]; this.tint[q] = {from: c.to, to: this.hand.each ? list[((j % list.length) + list.length) % list.length] : null, k: 0}; } });
+      }
+      const [was, is] = this.sets, up = ss(0, rise, x), down = move === 'pulse' ? 0.35 * (1 - x / sec) + 0.65 * (1 - ss(0, 0.08, x)) : 1 - up, count = a => a.reduce((p, v) => p + v, 0);
+      const e = is.map((v, i) => v ? was[i] ? 1 : up : was[i] ? down : 0), all = mix(count(was), count(is), up), sum = count(e) || 1, low = {45: 0.12, 70: 0.04}[this.o.dip] || 0;
+      this.each_ = e.map(v => { const p = Math.min(1, v * all / sum), q = this.has(FLIP) && !still ? 1 - p : p; return (low + (1 - low) * q) * 0.8; });
+      this.lit.forEach((v, i) => { if (v) this.tint[i].k = was[i] && is[i] ? up : ss(0, 0.3 * rise, x); });   // a dark light takes its new color before it is bright
+    } else {
+      this.stepped = null;
+      for (const c of this.tint) if (c.to !== null) Object.assign(c, {from: c.to, to: null, k: 0}); else if (c.k < 1) c.k = Math.min(1, c.k + 2 * dt);
+    }
+    if (this.rolling && this.each_) this.levels = this.levels.map((v, i) => Math.sqrt(mix(this.plain[i] ** 2, this.each_[i], this.rolling)));
+    this.hues = this.tint.some(c => c.to !== null || c.k < 1 && c.from !== null) ? this.tint.map(c => c.to === null && c.from === null ? main : [c.from === null ? main : c.from, c.to === null ? main : c.to, c.k]) : null;
   }
   /* Which lights carry the level. The room's limit is one: a move to other lights counts as a pulse, so moves
      come with the pulse or 1.5 seconds after the last, and fade across with the room's total light held even. */
@@ -773,15 +805,15 @@ class Show {
     } else if (!this.on && this.rest) this.target = this.target.map(() => 1);
     const f = dt / this.fade;
     this.m = this.m.map((m, i) => dark ? this.target[i] : m + clamp(this.target[i] - m, -f, f));
-    const want = this.m.map((m, i) => Math.min(this.level * Math.sqrt(m), this.target[i] ? 1 : this.levels[i]));   // the root, because the lights square the level
+    const want = this.m.map((m, i) => Math.min(this.level * Math.sqrt(m), this.target[i] ? 1 : this.plain[i]));   // the root, because the lights square the level
     /* The same guard for all the lights added together: if the room dimmed less than 1.5 seconds ago and has
        brightened since, no light may dim yet. */
     const sum = a => a.reduce((x, v) => x + v * v, 0) / a.length, R = this.room;
     if (R.down ? false : sum(want) < R.top - 0.01) {
-      if (t - R.fell < gap) want.forEach((v, i) => { want[i] = Math.max(v, this.levels[i]); });
+      if (t - R.fell < gap) want.forEach((v, i) => { want[i] = Math.max(v, this.plain[i]); });
       else { R.down = true; R.fell = R.last = t; R.low = R.from = R.top; }
     }
-    this.levels = this.each.map((g, i) => g.move(want[i], 60 * dt, t, gap));
+    this.levels = this.plain = this.each.map((g, i) => g.move(want[i], 60 * dt, t, gap));
     const now = sum(this.levels);
     if (R.down) {
       if (now < R.low - 1e-6) {
@@ -796,8 +828,8 @@ class Show {
   out() {
     const c = this.using('color', isColor);
     this.text = !this.on ? (this.ticking ? 'Hearing Logic, waiting for a note' : 'Waiting for Logic')
-      : `${c === DRIFT ? 'Drifting' : c === null && !this.o.cue ? 'Same color' : hueName(this.goal)}, ${{sine: 'sine', pulse: 'falling saw', rise: 'rising saw', square: 'square', sharp: 'punch', own: 'my wave', breath: 'breath', steady: 'steady', follow: 'following the notes'}[this.move]}${this.has(FLIP) ? ', inverted' : ''}${this.pick && this.pick !== 'all' ? ', ' + (this.pick[0] === '#' ? 'chosen lights' : Object.values(PICKS).find(p => p[1] === this.pick)[0].toLowerCase()) : ''}${this.quick === 2 ? ', on 2 and 4' : this.gap < 1.5 ? ', every beat' : ''}`;
-    return {level: this.level, levels: this.levels, hue: this.blend ? [this.hue, this.blend.to, ss(0, 1, this.blend.k)] : this.hue, T: this.clock.bpm, text: this.text, on: this.on};
+      : `${c === DRIFT ? 'Drifting' : c === null && !this.o.cue ? 'Same color' : hueName(this.goal)}, ${{sine: 'sine', pulse: 'falling saw', rise: 'rising saw', square: 'square', sharp: 'punch', own: 'my wave', breath: 'breath', steady: 'steady', follow: 'following the notes'}[this.move]}${this.has(FLIP) ? ', inverted' : ''}${this.pick && this.pick !== 'all' ? ', ' + (this.pick[0] === '#' ? 'chosen lights' : Object.values(PICKS).find(p => p[1] === this.pick)[0].toLowerCase()) : ''}${this.quick === 2 ? ', on 2 and 4' : this.gap < 1.5 ? ', every beat' : ''}${this.hand.speed && this.o.cue ? ', rolling' : ''}`;
+    return {level: this.level, levels: this.levels, hues: this.hues, hue: this.blend ? [this.hue, this.blend.to, ss(0, 1, this.blend.k)] : this.hue, T: this.clock.bpm, text: this.text, on: this.on};
   }
 }
 
@@ -1139,9 +1171,9 @@ function cleanKind(m) {
 }
 const saveKinds = () => { try { localStorage.setItem(LKEY, JSON.stringify(kinds)); } catch (e) {} };
 /* Sets every kind of light to one color. White is never used, so the colors stay full. */
-function lamps(hue, room, levels) {   // levels: one for each light, when each has its own address
+function lamps(hue, room, levels, hues) {   // levels: one for each light, when each has its own address
   dmx.fill(0);
-  const two = Array.isArray(hue) ? hue : [hue, hue, 0], color = (hue, k) => {   // how much of each color of light makes this hue, on this kind of light
+  const pair = h => Array.isArray(h) ? h : [h, h, 0], color = (hue, k) => {   // how much of each color of light makes this hue, on this kind of light
     const c = rgb(hue).match(/\d+/g).map(x => Math.pow(x / 255, 2.2)), v = {red: c[0] * k.red / 100, green: c[1] * k.green / 100, blue: c[2] * k.blue / 100}, m = Math.max(...Object.values(v));
     if (run && run.s.p.sharp) v.green = Math.max(v.green, 0.27 * v.red);   // keeps sharp flashes out of deep red, whatever the sliders say
     for (const x in v) v[x] /= m;
@@ -1152,7 +1184,7 @@ function lamps(hue, room, levels) {   // levels: one for each light, when each h
     const level = levels && kinds.length > 1 ? levels[n % levels.length] : room; if (level < 0.03) continue;   // off means every channel at 0, so nothing is left glowing
     // the level is squared, because half the power still looks quite bright
     const top = mix(k.floor / 100, 1, level * level) * k.bright / 100, dim = k.roles.includes('dimmer');
-    const v = color(two[0], k), w = two[2] ? color(two[1], k) : v;
+    const two = pair(hues && kinds.length > 1 ? hues[n % hues.length] : hue), v = color(two[0], k), w = two[2] ? color(two[1], k) : v;
     for (const x in v) v[x] = mix(v[x], w[x], two[2]);   // one goes down as the other comes up, so nothing brightens or dims on the way
     k.roles.forEach((role, i) => {
       if (role === 'dimmer') dmx[k.addr + i] = Math.round(SEEN * top);
@@ -1163,11 +1195,11 @@ function lamps(hue, room, levels) {   // levels: one for each light, when each h
 let now = null;   // what the lights show, for the touchscreen
 const glow = () => { now = settle = null; lamps(P.hues[0], GLOW); };
 /* Following Logic, the screen stays black and only the circle shows the lights, unless the color is set to fill it. */
-function light(hue, level, levels) {
+function light(hue, level, levels, hues) {
   now = {hue, level, levels};
   $('play').style.background = !levels ? rgb(hue, level) : G.screen === 'fill' ? rgb(hue, Math.sqrt(levels.reduce((a, v) => a + v * v, 0) / levels.length)) : '#000';
-  if (levels) [...$('ring').children].forEach((d, i) => d.style.background = rgb(hue, levels[i]));
-  if (!learn && !walk) lamps(hue, level, levels);
+  if (levels) [...$('ring').children].forEach((d, i) => d.style.background = rgb(hues ? hues[i] : hue, levels[i]));
+  if (!learn && !walk) lamps(hue, level, levels, hues);
 }
 let retry = 0, fails = 0;
 async function send() {
@@ -1369,7 +1401,7 @@ function drawKeys() {
   document.querySelectorAll('.palette').forEach(el => { el.replaceChildren(...Object.keys(PALETTES).map(k => new Option(k, k)), ...(name ? [] : [new Option('My own', '')])); el.value = name; });
 }
 /* The controller on this page. Its choices are the same ones the touchscreen makes, and they land on the next 1. */
-const FIRST = {color: COLOR_NOTES[1], shape: 50, lights: 60, beat: 0, half: 0, flip: 0, cycle: 0};   // what plays until something is chosen
+const FIRST = {color: COLOR_NOTES[1], shape: 50, lights: 60, beat: 0, half: 0, flip: 0, cycle: 0, speed: 0, each: 0};   // what plays until something is chosen
 const chose = k => hand[k] === undefined ? FIRST[k] : hand[k];
 /* Around the circle as the Elecrow draws it, so four lights are the corners of a square. */
 const spot = (i, n) => { const a = (i + 0.5) / n * 2 * Math.PI; return [Math.sin(a), -Math.cos(a)]; };
@@ -1390,8 +1422,8 @@ const TABS = ['Color', 'Wave', 'Sequence', 'Tempo', 'Lights'], WAVE_SET = {59: '
 const PICK_SET = {60: 'All', 62: 'Around', 64: 'Random', 69: 'Halves', 71: 'Pairs', 63: 'Every other'};
 const hueOf = n => n === DRIFT ? null : G.hues[COLOR_NOTES.indexOf(n)];
 /* Every session starts plain: a steady light on every light, in the color chosen last. */
-function plain() { if (chose('color') === DRIFT) hand.color = COLOR_NOTES[1]; Object.assign(hand, {shape: 59, lights: 60, beat: 0, half: 0, flip: 0, cycle: 0}); }
-const isPlain = () => chose('shape') === 59 && chose('lights') === 60 && !chose('beat') && !chose('half') && !chose('flip') && !chose('cycle') && chose('color') !== DRIFT;
+function plain() { if (chose('color') === DRIFT) hand.color = COLOR_NOTES[1]; Object.assign(hand, {shape: 59, lights: 60, beat: 0, half: 0, flip: 0, cycle: 0, speed: 0, each: 0}); }
+const isPlain = () => chose('shape') === 59 && chose('lights') === 60 && !chose('beat') && !chose('half') && !chose('flip') && !chose('cycle') && !chose('speed') && !chose('each') && chose('color') !== DRIFT;
 const playing_ = () => run && run.live && !run.stopAt;
 $('reset').onclick = () => { if (playing_()) { plain(); drawDesk(); tell(true); } };
 function drawDesk() {
@@ -1403,6 +1435,8 @@ function drawDesk() {
   $('swatches').className = two ? 'set two' : 'set';
   $('swatches').replaceChildren(...(two ? [COLOR_NOTES[0], COLOR_NOTES[6]] : COLOR_NOTES).map(n => { const e = b('color', n, ''); e.className = 'hue'; e.style.setProperty('--c', rgb(hueOf(n))); e.title = hueName(hueOf(n)); e.setAttribute('aria-label', e.title); return e; }), b('color', DRIFT, stripe(G.hues) + 'Slow drift'));
   $('cyc').replaceChildren($('cyc').firstElementChild, ...[[0, 'By hand'], [1, 'Every bar'], [2, '2 bars'], [4, '4 bars'], [8, '8 bars']].map(([n, name]) => b('cycle', n, name)));
+  $('speeds').replaceChildren($('speeds').firstElementChild, ...[[0, 'Every bar'], [2, 'Every 2 beats'], [1, 'Every beat'], [0.5, 'Twice a beat']].map(([n, name]) => b('speed', n, name)));
+  $('eachs').replaceChildren($('eachs').firstElementChild, b('each', 0, 'One color'), b('each', 1, 'New color each time'));
   $('waves').replaceChildren(...[59, 57, 50, 55, 72].map(n => b('shape', n, '')));
   $('mods').replaceChildren(turn('flip', FLIP, 'Invert'), ...Object.entries(DIPS).map(([n, name]) => b('dip', n, `Dims ${name}`, () => { G.dip = +n; saveG(); if (run && run.live) run.s.o.dip = G.dip; showDesk(); })));
   const order = [60, 62, 64, 69, 71, 63].filter(n => lights() > 4 || n !== 63);   // with 4 lights, Every other and Pairs are the same
@@ -1662,14 +1696,14 @@ function follow() {
       const t = performance.now() / 1000; run.dim += clamp(G.bright / 100 - run.dim, -0.5 * Math.min(0.1, t - run.dimT), 0.5 * Math.min(0.1, t - run.dimT)); run.dimT = t;
       const k = Math.sqrt(run.dim); run.shown = {...run.shown, level: run.shown.level * k, levels: run.shown.levels.map(v => v * k)};
     }
-    light(run.shown.hue, run.shown.level, run.shown.levels);
+    light(run.shown.hue, run.shown.level, run.shown.levels, run.shown.hues);
   } else if (!run.stopAt) {
     const heard = ctx.currentTime - (ctx.outputLatency || 0) - run.t0;
     while (run.q.length && run.q[0].t <= heard) run.shown = run.q.shift();
     light(run.shown.hue, run.shown.level);
   } else {
     const k = ss(0, 2.5, (performance.now() - run.stopAt) / 1000), a = run.shown;
-    light(a.hue, mix(a.level, GLOW, k), a.levels && a.levels.map(v => mix(v, GLOW, k)));
+    light(a.hue, mix(a.level, GLOW, k), a.levels && a.levels.map(v => mix(v, GLOW, k)), a.hues);
   }
 }
 function frame() {
@@ -1703,7 +1737,7 @@ function home() { if (!run) return; stop(); leave(); }
 function settling() {
   if (!settle || run || learn || walk) return;
   const k = ss(0, 2.5, (performance.now() - settle.t) / 1000), a = settle.a; if (k >= 1) settle = null;
-  lamps(a.hue, mix(a.level, GLOW, k), a.levels && a.levels.map(v => mix(v, GLOW, k)));
+  lamps(a.hue, mix(a.level, GLOW, k), a.levels && a.levels.map(v => mix(v, GLOW, k)), a.hues);
 }
 function leave(again) {
   if (run && run.stopAt && !again) settle = {t: run.stopAt, a: run.shown};
