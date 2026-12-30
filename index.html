@@ -620,10 +620,11 @@ class Show {
     const n = this.on ? Math.floor((this.clock.at(t - this.after + this.lead) - this.zero) / this.o.beats + 1e-3) : null;
     if (n !== null && n === this.count4) return;
     if (n === null || this.next.color !== this.hand.color || this.next.cycle !== this.hand.cycle) this.held = 0;   // the bars this color has been on
-    else if ((this.next.cycle || this.next.each && !this.next.speed) && ++this.held >= (this.next.cycle || 1)) {   // on to the next color of the palette
+    else if ((this.next.cycle || this.next.each && !this.next.speed) && !(t - this.passed < 120 / this.clock.bpm) && ++this.held >= (this.next.cycle || 1)) {   // on to the next color of the palette
       let i = COLOR_NOTES.indexOf(this.next.color || COLOR_NOTES[1]); const h = this.o.hues, was = h[i], many = h.length; do i = (i + 1) % many; while (h[i] === was && new Set(h).size > 1);
       this.next.color = COLOR_NOTES[i]; this.held = 0;
     }
+    if (!(t - this.passed < 120 / this.clock.bpm)) this.passed = t;   // when the 1 moves, a short bar doesn't count
     this.count4 = n; this.hand = {...this.next};
     if (this.next.hues) { this.o.hues = this.next.hues; delete this.next.hues; }
   }
@@ -635,7 +636,8 @@ class Show {
     this.clock = ear; this.ticking = true; this.heard = t;
     if (!this.on) { if (!this.queue.length) this.queue.push([t, 0x90, 60, 100]); return; }
     for (const v of this.notes.values()) v.end = Infinity;
-    const bar = this.o.beats, x = Math.floor(ear.at(t)); this.zero = x - ((x - ear.bar) % bar + bar) % bar;
+    const bar = this.o.beats, x = Math.floor(ear.at(t)); const one = x - ((x - ear.bar) % bar + bar) % bar;
+    if ((one - this.zero) % bar || one < this.zero) this.zero = one;   // only when the 1 has moved: counting again from every bar would land each choice twice
   }
   /* Pressed on the 1: the nearest beat becomes the 1, and stays so for every cue after it. */
   downbeat(t) {
