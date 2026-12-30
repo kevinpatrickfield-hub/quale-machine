@@ -98,6 +98,12 @@ summary{cursor:pointer}
 .cue #play.live{--round:min(var(--side),46vh)}
 .cue #play.live>*{position:relative;inset:auto;transform:none;width:auto;min-width:0;min-height:0}
 .cue #play.live #msg{grid-area:msg;padding:8px 14px;background:#1d1d1d;font-size:17px}
+/* The filmed test: words and squares big enough to read in a small video. The lit square moves, so the screen itself never flashes. */
+#film{grid-area:desk;display:grid;grid-template-rows:auto auto minmax(0,1fr) minmax(0,38%);gap:2vh;padding:1vh 1vw}
+#fTop{display:flex;justify-content:space-between;align-items:baseline;font-size:4.4vw;line-height:1.1;font-variant-numeric:tabular-nums}#fTop b{font-weight:600}#fTime{color:#c8c8c8}
+#fName{font-weight:600;font-size:6vw;line-height:1.05}#fSay{margin:0;font-size:2.6vw;line-height:1.3;color:#c8c8c8;white-space:pre-line}
+#film:has(#fBeats[hidden]) #fSay{grid-row:3/5}#fBeats{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--gap)}#fBeats i{display:grid;place-items:center;font-style:normal;font-weight:600;font-size:7vw;border-radius:14px;background:#1d1d1d;color:#777}#fBeats i.on{background:#fff;color:#000}
+.cue #play.live.film #reset,.cue #play.live.film #bright,.film #hub{display:none}.cue #play.live.film #panel:not([hidden]){grid-template:minmax(0,1fr)/minmax(0,1fr)}.film #ring{pointer-events:none}
 #desk{grid-area:desk;display:grid;grid-template-columns:clamp(84px,12vw,160px) minmax(0,1fr);gap:var(--gap)}
 #desk button,.cue #play.live #reset,.cue #play.live #stop{font:inherit;font-size:clamp(15px,1.75vw,25px);line-height:1.15;border-radius:14px;border:0;background:#1d1d1d;color:#fff;padding:6px;min-width:0;min-height:0}
 #desk button:focus-visible{outline:3px solid #6fb1ff;outline-offset:2px}
@@ -210,6 +216,7 @@ body:not(.cue) #bright{position:fixed;top:78px;right:24px;width:min(300px,24vw);
     <button id="logicBtn">Follow Logic</button>
     <button id="musicBtn">Play with music</button>
     <button id="beatBtn">Play to a simple beat</button>
+    <button id="filmBtn">Film a test</button>
     <button id="lightBtn">Set up lights</button>
     <button id="padBtn">Set up the touchscreen</button>
     <span class="quiet">Space bar stops everything, at any time.</span>
@@ -224,7 +231,7 @@ body:not(.cue) #bright{position:fixed;top:78px;right:24px;width:min(300px,24vw);
     <p id="pulseNote">The light pulses on the first beat of every four. Pulsing light can trigger a seizure in some people, including some who have never had one.</p>
     <ul>
       <li>Has everyone here been asked about seizures, blackouts, and epilepsy in the family?</li>
-      <li>If anyone says yes, or isn’t sure, use the steady light.</li>
+      <li>If anyone says yes, or isn’t sure, <span id="orSteady">use the steady light</span>.</li>
       <li>If anyone feels strange, press the space bar. Closing their eyes isn’t enough; they should cover them and turn away.</li>
     </ul>
     <div class="row" style="margin-top:26px">
@@ -351,6 +358,7 @@ body:not(.cue) #bright{position:fixed;top:78px;right:24px;width:min(300px,24vw);
       <label class="f"><span>Light earlier or later</span><input type="range" id="dLate" min="-200" max="200" step="5"><output id="dLateO"></output></label></div>
     <div class="page" id="pLights"><p class="say" id="eachSay"></p><div class="set" id="each"></div><div class="set" id="everyone"></div></div>
   </div>
+  <div id="film" hidden><div id="fTop"><b id="fNo"></b><span id="fTime"></span></div><b id="fName"></b><p id="fSay"></p><div id="fBeats"><i>1</i><i>2</i><i>3</i><i>4</i></div></div>
   <div id="panel">
     <div class="keys" id="keys"></div>
     <svg class="curve" id="curve2" viewBox="0 0 1000 300" role="img" aria-label="Where the session is now"></svg>
@@ -1212,7 +1220,7 @@ async function send() {
   sending = true; sentAt = performance.now(); const mine = writer, to = port;   // each time the cable opens it gets a new writer
   try {
     await to.setSignals({break: true}); await to.setSignals({break: false}); if (writer !== mine) return;
-    lastSend = performance.now(); await mine.write(dmx.slice(0, size)); if (writer === mine) fails = 0;
+    lastSend = performance.now(); if (run && run.film && run.s.on && !run.stopAt) run.film.sent.push(lastSend); await mine.write(dmx.slice(0, size)); if (writer === mine) fails = 0;
   } catch (e) { if (writer === mine) lost(); }
   if (writer === mine) sending = false;
 }
@@ -1410,13 +1418,13 @@ const pattern = (pick, n) => { const on = chosen(pick === 'random' ? 'one' : pic
 const tall = (n, x) => { const m = MOVES[n][1], v = m === 'steady' ? 0.8 : m === 'breath' ? swell((x + 0.58) % 1, 0.42) : m === 'sharp' ? punchAt(x, 0.1, 1, G) : m === 'own' ? ownAt(x, G) : x < 0.92 ? 0.5 + 0.5 * Math.cos(Math.PI * x / 0.92) : 0; return chose('flip') && m !== 'steady' ? 1 - v : v; };
 const line = n => `<svg class="line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${Array.from({length: 101}, (_, i) => `${i} ${(100 - 100 * tall(n, i / 100)).toFixed(1)}`).join('L')}"/></svg>`;
 function choose(k, n) {
-  if (!run || !run.live || run.stopAt) return;
+  if (!run || !run.live || run.stopAt || run.film) return;
   hand[k] = n; if (k === 'color' && n === DRIFT) hand.cycle = 0; if (k === 'cycle' && n && chose('color') === DRIFT) hand.color = COLOR_NOTES[1];
   showDesk(); tell(true);
   if (!run.music && !run.s.on && !run.s.ticking) hear([0x90, 60, 100], performance.now());   // no Logic: a click starts the lights at the set tempo
 }
 function lamp(v) { const m = (hand.lights > SET ? hand.lights - SET : 0) ^ 1 << v; hand.lights = m ? SET + m : 60; }
-let tab = 'Color', drawn = 0, seen = '', music = false, simple = false, ear = null, beaten = [];   // simple: the app keeps the beat itself
+let tab = 'Color', drawn = 0, seen = '', music = false, simple = false, film = false, ear = null, beaten = [];   // simple: the app keeps the beat itself
 const lateOf = () => music ? 'lateM' : simple ? 'lateB' : 'late';   // the music's delay is not Logic's delay
 const TABS = ['Color', 'Wave', 'Sequence', 'Tempo', 'Lights'], WAVE_SET = {59: 'Steady', 57: 'Breath', 50: 'Fade', 55: 'Punch', 72: 'Mine'};
 const PICK_SET = {60: 'All', 62: 'Around', 64: 'Random', 69: 'Halves', 71: 'Pairs', 63: 'Every other'};
@@ -1631,6 +1639,46 @@ $('musicBtn').onclick = () => { $('music').hidden = false; $('musicSay').textCon
 $('hearMac').onclick = () => openEar(true); $('hearMic').onclick = () => openEar(false); $('musicBack').onclick = closeMusic;
 $('musicGo').onclick = () => { $('music').hidden = true; ask(false, true, true); };
 
+/* ---------- a test to film ---------- */
+/* One press plays every kind of change, a few bars each, at 120 BPM. The screen says what is playing, so a video of the screen and the lights shows how
+   far apart they are. Each step is [bars, name, what it does, choices, how far waves dip, brightness]. Every step goes through the same choices and the same limits as playing by hand. */
+const FILM_WAIT = 8, FILM = (() => {
+  const [purple, blue, , green, , , red] = COLOR_NOTES, s = (bars, name, say, h, dip = 70, bright = 70) => ({bars, name, say, h: {...FIRST, color: blue, shape: 59, ...h}, dip, bright});
+  const list = [s(2, 'Steady', 'All lights hold still, blue', {}), s(2, 'One by one', 'Steady, a new light every 2 beats', {lights: 62, speed: 2}),
+    s(2, 'Breath', 'All lights, on the 1', {shape: 57}), s(2, 'Fade', 'All lights, on the 1', {shape: 50}), s(3, 'Punch', 'All lights, on the 1', {shape: 55}), s(2, 'Punch, inverted', 'All lights, on the 1', {shape: 55, flip: FLIP}),
+    s(2, 'Punch, dark', 'Dims to dark', {shape: 55}, 100), s(2, 'Punch, gentle', 'Dims gently', {shape: 55}, 45), s(2, 'Every beat', 'Punch, all lights', {shape: 55, beat: EVERY}), s(2, '2 and 4', 'Punch, all lights', {shape: 55, beat: BACK}),
+    s(2, 'Half brightness', 'Steady, 70% down to 35%', {}, 70, 35), s(2, 'Blue to green', 'Steady, changes on the 1', {color: green}), s(2, 'Green to purple', 'Steady, changes on the 1', {color: purple}), s(3, 'New color every bar', 'Steady, all lights', {color: purple, cycle: 1}),
+    s(2, 'Halves', 'Punch, trade every beat', {shape: 55, lights: 69, speed: 1}), s(2, 'Pairs', 'Punch, trade every beat', {shape: 55, lights: 71, speed: 1}), s(2, 'Random', 'Punch, every beat', {shape: 55, lights: 64, speed: 1}),
+    s(2, 'Color roll', 'Around, every beat, new colors', {lights: 62, speed: 1, each: 1}), s(2, 'Fast color roll', 'Around, twice a beat, new colors', {lights: 62, speed: 0.5, each: 1}), s(2, 'Fast punch roll', 'Around, twice a beat, new colors', {shape: 55, lights: 62, speed: 0.5, each: 1}),
+    s(2, 'Blue to red', 'Steady, slow on purpose', {color: red}), s(3, 'Red to blue', 'Steady, slow on purpose', {})];
+  let at = 0; for (const x of list) { x.at = at; at += x.bars; } list.bars = at; return list;
+})();
+/* Moves the test along, called on every tick. Each step is chosen a beat early, as a hand would, and lands on the 1. */
+function filming(t) {
+  const f = run.film, s = run.s; f.ticks = Math.max(f.ticks, t - (f.last || t)); f.last = t;
+  if (!s.on) return;
+  const beat = s.clock.at(t) - s.zero, on = FILM.findLastIndex(x => beat >= x.at * 4), soon = FILM.findLastIndex(x => beat >= x.at * 4 - 1);
+  if (soon > f.soon) { f.soon = soon; for (const k in s.next) delete s.next[k]; Object.assign(s.next, FILM[soon].h); }
+  if (on > f.on) { f.on = on; s.o.dip = FILM[on].dip; f.bright = FILM[on].bright; }
+  if (beat >= FILM.bars * 4) { f.done = true; stop(); }
+}
+/* What the test shows. At the end it says how steadily the Mac sent, so that is in the video too. */
+function filmed(t) {
+  const f = run.film, s = run.s, beat = s.on ? s.clock.at(t) - s.zero : -1, i = s.on ? Math.max(0, FILM.findLastIndex(x => beat >= x.at * 4)) : -1, x = FILM[i], put = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+  if (run.stopAt) {
+    if (!f.done) { $('film').hidden = true; return; }
+    if (f.said) return; f.said = true; $('msg').hidden = true; const n = f.sent.length, gaps = f.sent.slice(1).map((v, j) => v - f.sent[j]), off = odd();
+    put('fNo', 'Done'); put('fTime', ''); put('fName', 'Keep filming for 3 seconds');
+    put('fSay', [n > 1 ? `Sent ${Math.round((n - 1) / (f.sent[n - 1] - f.sent[0]) * 1000)} times a second, longest gap ${Math.round(Math.max(...gaps))} ms, ${gaps.filter(v => v > 100).length} over 100 ms` : 'Nothing was sent: the lights aren’t connected', `App pauses up to ${Math.round(f.ticks * 1000)} ms, screen up to ${Math.round(f.frames * 1000)} ms`,
+      `Click delay ${Math.round((ctx.outputLatency || ctx.baseLatency || 0) * 1000)} ms, lights ${G.lateB} ms later`, `${lights()} lights at ${kinds.map(k => k.addr).join(', ') || 'no address'}${off ? `, light ${off} set differently` : ''}`].join('\n'));
+    $('fBeats').hidden = true; return;
+  }
+  f.frames = Math.max(f.frames, t - (f.frame || t)); f.frame = t;
+  if (i < 0) { put('fNo', 'Get ready'); put('fTime', `${Math.max(1, Math.ceil(f.go - t))}`); put('fName', 'Film the screen and all the lights'); put('fSay', kinds.length && writer ? 'It starts by itself.' : 'The lights aren’t connected. Press Stop, then connect them in Set up lights.'); }
+  else { put('fNo', `${i + 1} of ${FILM.length}`); put('fTime', `bar ${Math.min(FILM.bars, Math.floor(beat / 4) + 1)}`); put('fName', x.name); put('fSay', x.say); }
+  const k = i < 0 ? -1 : Math.floor(beat) % 4; [...$('fBeats').children].forEach((e, j) => e.classList.toggle('on', j === k));
+}
+
 /* ---------- a session ---------- */
 /* The audio clock leads. A worker keeps the time steady even when the window is hidden. */
 const STEP = 0.01, AHEAD = 0.2;
@@ -1650,30 +1698,32 @@ async function start(steady) {
 }
 async function startLive(steady) {
   document.body.classList.toggle('cue', G.cue || music || simple); down.clear();
-  if (G.cue || music || simple) plain();
-  const s = new Show(music ? {...G, cue: true, beats: 4, late: G.lateM, count: lights()} : simple ? {...G, cue: true, beats: 4, late: G.lateB, count: lights()} : {...G, count: lights()}, P, {steady, hand});
+  if ((G.cue || music || simple) && !film) plain();
+  const s = new Show(music ? {...G, cue: true, beats: 4, late: G.lateM, count: lights()} : simple ? {...G, cue: true, beats: 4, late: G.lateB, count: lights(), ...(film ? {bpm: 120, hues: PALETTES.Rainbow, dip: FILM[0].dip} : {})} : {...G, count: lights()}, P, {steady, hand: film ? {...FILM[0].h} : hand});
   $('ring').replaceChildren(...s.levels.map((_, i) => { const d = document.createElement('i'), a = i / s.levels.length * 2 * Math.PI; d.style.left = 50 + 44 * Math.sin(a) + '%'; d.style.top = 50 - 44 * Math.cos(a) + '%';
     if (s.o.cue) { const [x, y] = spot(i, s.levels.length), far = s.levels.length > 8 ? 39 : 34; d.style.left = 50 + far * x + '%'; d.style.top = 50 + far * y + '%'; } d.textContent = i + 1; return d; }));
-  run = {s, steady, live: true, music, simple, clicked: 0, shown: s.out(), stopAt: 0, heardPort: false, dim: G.bright / 100, dimT: performance.now() / 1000};
+  run = {s, steady, live: true, music, simple, clicked: 0, shown: s.out(), stopAt: 0, heardPort: false, dim: (film ? FILM[0].bright : G.bright) / 100, dimT: performance.now() / 1000};
+  if (film) run.film = {on: 0, soon: 0, bright: FILM[0].bright, sent: [], ticks: 0, frames: 0, go: performance.now() / 1000 + FILM_WAIT};
+  $('play').classList.toggle('film', film); $('film').hidden = !film; $('fBeats').hidden = false;
   $('setup').hidden = true; $('play').hidden = false; $('msg').hidden = true;
   $('stop').innerHTML = 'Stop<small>space bar</small>';
   { const n = s.levels.length; $('ring').style.setProperty('--lamp', `calc(${n > 12 ? 0.1 : n > 8 ? 0.16 : n > 4 ? 0.23 : 0.31} * var(--round))`); }
-  $('beats').replaceChildren(...Array.from({length: s.o.beats}, () => document.createElement('i'))); drawDesk(); $('desk').hidden = false;
+  $('beats').replaceChildren(...Array.from({length: s.o.beats}, () => document.createElement('i'))); drawDesk(); $('desk').hidden = film;
   ports(); if (music) say(ear ? '' : 'The app isn’t listening to anything. Press Stop, then start Play with music again.'), $('msg').hidden = !!ear;
-  else if (simple) { audio(); tab = 'Tempo'; seen = ''; showDesk(); s.midi([0x90, 60, 100], performance.now() / 1000 + 0.3); }
+  else if (simple) { audio(); tab = 'Tempo'; seen = ''; showDesk(); s.midi([0x90, 60, 100], film ? run.film.go : performance.now() / 1000 + 0.3); }
   else if (!run.heardPort) say(G.cue ? 'Nothing is coming from Logic yet. Click anything to play without it.' : 'Nothing is coming from Logic yet. You can still press the notes below.');
   busy(); tick(); requestAnimationFrame(frame);
   try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
 /* The lights are sent to here, on the worker's steady beat, and never from tick(): Logic's clock calls that too, at any moment. */
 ticker.onmessage = () => { tick(); send(); };
-function tick() { learning(); walking(); settling(); if (run) { if (!run.stopAt && !run.live) ahead(); if (run.music && ear && !run.stopAt) run.s.listen(ear, performance.now() / 1000); if (run.simple && !run.stopAt) clicks(); follow(); } tell(); }
+function tick() { learning(); walking(); settling(); if (run) { if (!run.stopAt && !run.live) ahead(); if (run.music && ear && !run.stopAt) run.s.listen(ear, performance.now() / 1000); if (run.film && !run.stopAt) filming(performance.now() / 1000); if (run.simple && !run.stopAt) clicks(); follow(); } tell(); }
 /* The built-in beat: a click on every beat, higher on the 1, heard at the moment the lights aim for. */
 function clicks() {
   const s = run.s, t = performance.now() / 1000; if (!s.on || !ctx || ctx.state !== 'running') return;
   let k = Math.max(run.clicked, Math.ceil(s.clock.at(t) - s.zero - 0.02)); const late = ctx.outputLatency || ctx.baseLatency || 0;
   for (let at; (at = s.clock.when(s.zero + k)) < t + late + 0.12; k++) {
-    if (!G.click || at < t - 0.02) continue;
+    if (!G.click && !run.film || at < t - 0.02) continue;
     const when = Math.max(ctx.currentTime, ctx.currentTime + at - t - late), o = ctx.createOscillator(), g = ctx.createGain(), one = k % s.o.beats === 0;
     o.frequency.value = one ? 1500 : 1000; g.gain.setValueAtTime(one ? 0.5 : 0.25, when); g.gain.exponentialRampToValueAtTime(0.001, when + 0.05); o.connect(g).connect(ctx.bus); o.start(when); o.stop(when + 0.06);
     run.beatLog && run.beatLog.push([k, at]);
@@ -1693,7 +1743,7 @@ function follow() {
   if (run.live && !run.stopAt) {
     run.shown = run.s.step(performance.now() / 1000);
     {   // the brightness slider, never faster than half its range in a second. The root, because the lights square the level
-      const t = performance.now() / 1000; run.dim += clamp(G.bright / 100 - run.dim, -0.5 * Math.min(0.1, t - run.dimT), 0.5 * Math.min(0.1, t - run.dimT)); run.dimT = t;
+      const t = performance.now() / 1000; run.dim += clamp((run.film ? run.film.bright : G.bright) / 100 - run.dim, -0.5 * Math.min(0.1, t - run.dimT), 0.5 * Math.min(0.1, t - run.dimT)); run.dimT = t;
       const k = Math.sqrt(run.dim); run.shown = {...run.shown, level: run.shown.level * k, levels: run.shown.levels.map(v => v * k)};
     }
     light(run.shown.hue, run.shown.level, run.shown.levels, run.shown.hues);
@@ -1708,10 +1758,10 @@ function follow() {
 }
 function frame() {
   if (!run) return;
-  follow();
+  follow(); if (run.film) filmed(performance.now() / 1000);
   if (run.live && !run.stopAt) {
     $('bpm').textContent = Math.round(run.shown.T); $('where').textContent = run.simple && !run.s.on ? 'Starting' : run.music && !run.s.on ? !ear || ear.quiet > 1.5 ? 'Waiting for music' : 'Finding the beat' : run.shown.text.replace('falling saw', 'fade'); if (run.music && !run.s.on) $('bpm').textContent = '–'; 
-    if (run.s.o.cue) { if (performance.now() - drawn > 100) { drawn = performance.now(); showDesk(); } const s = run.s, i = s.on ? ((Math.floor(s.clock.at(performance.now() / 1000) - s.zero) % s.o.beats) + s.o.beats) % s.o.beats : -1; [...$('beats').children].forEach((e, j) => e.classList.toggle('on', i === j)); }
+    if (run.s.o.cue) { if (performance.now() - drawn > 100) { drawn = performance.now(); if (!run.film) showDesk(); } const s = run.s, i = s.on ? ((Math.floor(s.clock.at(performance.now() / 1000) - s.zero) % s.o.beats) + s.o.beats) % s.o.beats : -1; [...$('beats').children].forEach((e, j) => e.classList.toggle('on', i === j)); }
     else lit($('keys'), n => KIND[n] ? run.s.has(n) : n === run.s.using('color', isColor) || n === run.s.using('shape', isMove) || n === run.s.using('lights', isPick));
   } else if (!run.stopAt) {
     const a = run.shown; run.place(a);
@@ -1741,7 +1791,7 @@ function settling() {
 }
 function leave(again) {
   if (run && run.stopAt && !again) settle = {t: run.stopAt, a: run.shown};
-  if (!again) { closeEar(); music = simple = false; document.body.classList.toggle('cue', G.cue); }
+  if (!again) { closeEar(); music = simple = film = false; $('film').hidden = true; $('play').classList.remove('film'); document.body.classList.toggle('cue', G.cue); }
   run = null; now = null; $('panel').hidden = false; $('play').hidden = true; $('setup').hidden = false;
   if (wake) { wake.release().catch(() => {}); wake = null; }
   if (document.fullscreenElement) document.exitFullscreen();
@@ -1758,18 +1808,19 @@ const goOn = () => { run.s.goOn(); $('stay').setAttribute('aria-pressed', false)
 $('stop').onclick = stop; $('home').onclick = home; $('stay').onclick = toggleStay; $('goon').onclick = goOn;
 $('slower').onclick = () => run.s.nudge(-2); $('faster').onclick = () => run.s.nudge(2);
 const PULSE = $('pulseNote').innerHTML, SHARP = $('sharpNote').innerHTML;
-const ask = (p, l = false, m = false, own = false) => { preview = p; live = l; music = m; simple = own; $('sharpNote').hidden = !P.sharp && !l;
+const ask = (p, l = false, m = false, own = false, test = false) => { preview = p; live = l; music = m; simple = own; film = test; $('goSteady').hidden = test; $('orSteady').textContent = test ? 'don’t run this test' : 'use the steady light'; $('sharpNote').hidden = !P.sharp && !l;
   $('sharpNote').innerHTML = l ? `<b>${m || own ? '' : 'A loop that uses '}Square, Punch ${m || own ? 'and' : 'or'} My wave ${m || own ? 'go' : 'goes'} from dark to full on the 1, at most once every 1.5 seconds. With Every beat or On 2 and 4, any shape pulses more often, up to 2.5 times a second.</b> That’s close to the usual limit, 3 in any second, which was written for screens. It isn’t proof that strong lights in a dark room are safe.` : SHARP;
   $('pulseNote').innerHTML = l ? PULSE.replace('on the first beat of every four', m ? 'with the music' : own ? 'with the beat' : 'with your loops') : PULSE; $('note').hidden = false; $('goBack').focus(); };
 $('beatBtn').onclick = () => ask(false, true, false, true);
+$('filmBtn').onclick = () => ask(false, true, false, true, true);
 $('begin').onclick = () => ask(false); $('preview').onclick = () => ask(true);
-$('goPulse').onclick = () => start(false); $('goSteady').onclick = () => start(true); $('goBack').onclick = () => { $('note').hidden = true; if (music) closeEar(); music = simple = false; $('begin').focus(); };
+$('goPulse').onclick = () => start(false); $('goSteady').onclick = () => start(true); $('goBack').onclick = () => { $('note').hidden = true; if (music) closeEar(); music = simple = film = false; $('begin').focus(); };
 $('play').addEventListener('pointermove', busy); $('play').addEventListener('pointerdown', busy);
 document.addEventListener('visibilitychange', async () => { if (run && !document.hidden) { try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} } });
 window.addEventListener('keydown', e => {
   if (!run) {
     if (learn && e.code === 'Space') { e.preventDefault(); if (!e.repeat) answer('other'); }
-    else if (e.key === 'Escape') { $('note').hidden = true; closeLogic(); closePad(); closeMusic(); music = simple = false; if (!$('lights').hidden) closeLights(); }
+    else if (e.key === 'Escape') { $('note').hidden = true; closeLogic(); closePad(); closeMusic(); music = simple = film = false; if (!$('lights').hidden) closeLights(); }
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
